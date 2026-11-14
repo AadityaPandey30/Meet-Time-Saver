@@ -1,6 +1,6 @@
 import { getSupabase } from './supabaseClient'
 import { toMeeting, type MeetingBundle } from './mappers'
-import type { Meeting } from '../types/meeting'
+import type { ActionItemStatus, Meeting } from '../types/meeting'
 
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:3000'
 
@@ -106,12 +106,38 @@ export async function recordDecision(meetingId: string, title: string, descripti
 
 export async function createActionItem(
   meetingId: string,
-  input: { title: string; description?: string; assigneeName: string; dueDate?: string },
+  input: {
+    title: string
+    description?: string
+    assigneeName: string
+    assigneeUserId?: string | null
+    dueDate?: string
+  },
 ) {
   const response = await authedFetch(`/api/meetings/${meetingId}/actions`, {
     method: 'POST',
     body: JSON.stringify(input),
   })
+  return response.json()
+}
+
+export async function updateParkingItem(
+  meetingId: string,
+  itemId: string,
+  input: { status: string; agendaItemId?: string | null },
+) {
+  const response = await authedFetch(
+    `/api/meetings/${meetingId}/parking?itemId=${encodeURIComponent(itemId)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+  )
+  return response.json()
+}
+
+export async function updateActionItemStatus(meetingId: string, itemId: string, status: ActionItemStatus) {
+  const response = await authedFetch(
+    `/api/meetings/${meetingId}/actions?itemId=${encodeURIComponent(itemId)}`,
+    { method: 'PATCH', body: JSON.stringify({ status }) },
+  )
   return response.json()
 }
 

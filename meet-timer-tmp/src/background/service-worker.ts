@@ -20,6 +20,17 @@ chrome.runtime.onInstalled.addListener(() => {
     .catch((error: unknown) => console.warn('[MeetTime] setPanelBehavior failed', error))
 })
 
+chrome.runtime.onMessage.addListener((message: ExtensionMessage | { type: 'SHOW_NOTIFICATION'; title: string; message: string }) => {
+  if (message.type === 'SHOW_NOTIFICATION') {
+    void chrome.notifications?.create({
+      type: 'basic',
+      iconUrl: 'icons/icon128.png',
+      title: message.title,
+      message: message.message,
+    })
+  }
+})
+
 chrome.action.onClicked.addListener(async (tab) => {
   if (tab.windowId !== undefined) await openSidePanelFor(tab.windowId)
   if (isMeetTab(tab.url)) await chrome.tabs.sendMessage(tab.id!, { type: 'TOGGLE_OVERLAY' }).catch(() => {})

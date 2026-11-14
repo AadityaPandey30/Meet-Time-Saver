@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { restoreSession } from '../app/session'
 import { useClockTick } from '../hooks/useClockTick'
+import { useMeetingRealtime } from '../hooks/useMeetingRealtime'
 import { useDraggable } from '../hooks/useDraggable'
 import { currentTopic, meetingElapsedMs, meetingProgress, meetingRemainingMs, topicProgress, topicRemainingMs } from '../lib/time'
 import { computeWarnings, toneForRatio } from '../lib/warnings'
@@ -22,12 +24,33 @@ function openSidePanel() {
 export function OverlayApp() {
   useClockTick()
   const { meeting, now, role } = useMeetingState()
+  useMeetingRealtime(meeting?.id ?? null)
   const [minimized, setMinimized] = useState(false)
   const [hidden, setHidden] = useState(false)
+  const notifiedWarning = useRef<string | null>(null)
 
   const drag = useDraggable(minimized ? 96 : 288, minimized ? 44 : 172)
 
   const warnings = useMemo(() => (meeting ? computeWarnings(meeting, now) : []), [meeting, now])
+
+  useEffect(() => {
+    void restoreSession()
+  }, [])
+
+  useEffect(() => {
+    const warning = warnings.find((entry) => entry.severity === 'urgent')
+    if (!warning || notifiedWarning.current === warning.code) return
+    notifiedWarning.current = warning.code
+    try {
+      chrome.runtime.sendMessage({
+        type: 'SHOW_NOTIFICATION',
+        title: 'MeetTime warning',
+        message: warning.message,
+      })
+    } catch {
+      // Browser notifications are unavailable in development previews.
+    }
+  }, [warnings])
 
   if (!meeting || hidden) return null
 

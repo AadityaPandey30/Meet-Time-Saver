@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { controlMeeting, startTopic } from '../app/commands'
+import { controlMeeting, startTopic, updateActionStatus } from '../app/commands'
 import { retry, restoreSession } from '../app/session'
 import { currentUser, signOut, type AuthResult } from '../backend/auth'
 import { useClockTick } from '../hooks/useClockTick'
+import { useMeetingRealtime } from '../hooks/useMeetingRealtime'
 import { buildReport } from '../lib/report'
 import { currentTopic, formatClock, meetingElapsedMs, meetingProgress, meetingRemainingMs, topicProgress } from '../lib/time'
 import { computeWarnings, pendingTopics } from '../lib/warnings'
@@ -11,6 +12,7 @@ import { AgendaSection } from '../sections/AgendaSection'
 import { ActionsSection, DecisionsSection, } from '../sections/OutcomesSection'
 import { ParkingSection } from '../sections/ParkingSection'
 import { ReportView } from '../sections/ReportView'
+import { HistorySection } from '../sections/HistorySection'
 import { Badge } from '../ui/Badge'
 import { AuthPanel } from './AuthPanel'
 import { StartPanel } from './StartPanel'
@@ -19,8 +21,9 @@ import { Card, EmptyState } from '../ui/Card'
 import { ProgressRing } from '../ui/Progress'
 import { TimerDisplay } from '../ui/TimerDisplay'
 import { WarningBanner } from '../ui/WarningBanner'
+import { NotificationToast } from '../ui/NotificationToast'
 
-type Tab = 'meeting' | 'agenda' | 'parking' | 'outcomes' | 'report'
+type Tab = 'meeting' | 'agenda' | 'parking' | 'outcomes' | 'report' | 'history'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'meeting', label: 'Overview' },
@@ -28,11 +31,13 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'parking', label: 'Parking' },
   { id: 'outcomes', label: 'Outcomes' },
   { id: 'report', label: 'Report' },
+  { id: 'history', label: 'History' },
 ]
 
 export function PanelApp() {
   useClockTick()
   const { meeting, now, role, status, error } = useMeetingState()
+  useMeetingRealtime(meeting?.id ?? null)
   const [tab, setTab] = useState<Tab>('meeting')
 
   // `undefined` = still checking for a stored Supabase session.
@@ -54,7 +59,6 @@ export function PanelApp() {
   const readOnly = role === 'participant'
   const warnings = useMemo(() => (meeting ? computeWarnings(meeting, now) : []), [meeting, now])
   const report = useMemo(() => (meeting ? buildReport(meeting, now) : null), [meeting, now])
-
   if (user === undefined) {
     return (
       <div className="mt-root flex min-h-screen items-center justify-center bg-surface-sunken p-6">
@@ -154,7 +158,12 @@ export function PanelApp() {
             </Button>
           </div>
         )}
-        {warnings.length > 0 && <WarningBanner warnings={warnings} />}
+        {warnings.length > 0 && (
+          <>
+            <WarningBanner warnings={warnings} />
+            <NotificationToast warnings={warnings.slice(0, 1)} />
+          </>
+        )}
 
         {tab === 'meeting' && (
           <>
@@ -265,21 +274,23 @@ export function PanelApp() {
           />
         )}
 
-        {tab === 'parking' && <ParkingSection items={meeting.parkingLot} now={now} />}
+        {tab === 'parking' && <ParkingSection items={meeting.parkingLot} now={now} meetingId={meeting.id} readOnly={readOnly} />}
 
         {tab === 'outcomes' && (
           <>
-            <DecisionsSection decisions={meeting.decisions} />
+            <DecisionsSection decisions={meeting.decisions} meetingId={meeting.id} readOnly={readOnly} />
             <ActionsSection
               decisions={meeting.decisions}
               actionItems={meeting.actionItems}
+              meetingId={meeting.id}
               readOnly={readOnly}
-              onCycleActionStatus={(id, next) => meetingStore.setActionItemStatus(id, next)}
+              onCycleActionStatus={(id, next) => void updateActionStatus(meeting.id, id, next)}
             />
           </>
         )}
 
         {tab === 'report' && report && <ReportView report={report} />}
+        {tab === 'history' && <HistorySection />}
       </main>
 
       <footer className="border-t border-line bg-surface px-3 py-2 text-[10px] text-ink-faint">
