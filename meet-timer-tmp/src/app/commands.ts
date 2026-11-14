@@ -1,4 +1,14 @@
-import { meetingControl, topicAction, parkItem, recordDecision, createActionItem, fetchMeetingBundle } from '../backend/api'
+import {
+  meetingControl,
+  topicAction,
+  parkItem,
+  recordDecision,
+  createActionItem,
+  fetchMeetingBundle,
+  updateParkingItem,
+  updateActionItemStatus,
+} from '../backend/api'
+import type { ActionItemStatus, ParkingItemStatus } from '../types/meeting'
 import { meetingStore } from '../store/meetingStore'
 
 /**
@@ -65,13 +75,32 @@ export function addParkingItem(meetingId: string, title: string, description?: s
   return enqueue(() => run(meetingId, () => parkItem(meetingId, title, description)))
 }
 
+export function updateParking(
+  meetingId: string,
+  itemId: string,
+  status: ParkingItemStatus,
+  agendaItemId?: string | null,
+) {
+  return enqueue(() => run(meetingId, () => updateParkingItem(meetingId, itemId, { status, agendaItemId })))
+}
+
 export function addDecision(meetingId: string, title: string, description?: string, agendaItemId?: string) {
   return enqueue(() => run(meetingId, () => recordDecision(meetingId, title, description, agendaItemId)))
 }
 
 export function addActionItem(
   meetingId: string,
-  input: { title: string; description?: string; assigneeName: string; dueDate?: string },
+  input: {
+    title: string
+    description?: string
+    assigneeName: string
+    assigneeUserId?: string | null
+    dueDate?: string
+  },
 ) {
   return enqueue(() => run(meetingId, () => createActionItem(meetingId, input)))
+}
+
+export function updateActionStatus(meetingId: string, itemId: string, status: ActionItemStatus) {
+  return enqueue(() => run(meetingId, () => updateActionItemStatus(meetingId, itemId, status)))
 }

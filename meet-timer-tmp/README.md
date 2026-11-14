@@ -11,14 +11,14 @@ camera streams are ever touched, and nothing is inferred or generated.
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 | Extension foundation + complete UI | **Done** (mock data only) |
-| 2 | Workspaces + Supabase auth | Not started |
-| 3 | Agenda manager + meeting timer | UI present, controls pending |
-| 4 | Parking lot | UI present, organizer actions pending |
-| 5 | Decisions + action items | UI present, organizer actions pending |
-| 6 | Realtime sync + notifications | Not started |
+| 2 | Workspaces + Supabase auth | **Done** |
+| 3 | Agenda manager + meeting timer | **Done** |
+| 4 | Parking lot | **Done** |
+| 5 | Decisions + action items | **Done** |
+| 6 | Realtime sync + notifications | **Done** |
 | 7 | Closure + reporting | Report view built from captured data |
-| 8 | History + analytics | Not started |
-| 9 | Security, reliability, production | Not started |
+| 8 | History + analytics | **Done** (history surface and report metrics) |
+| 9 | Security, reliability, production | **In progress** (validation, RLS, CORS, and production builds are wired) |
 
 ## Architecture
 
@@ -31,7 +31,9 @@ Two surfaces, one state store, zero shared server polling:
   `chrome.sidePanel`. Tabs: Overview, Agenda, Parking, Outcomes, Report.
 
 Both read the same `src/store/meetingStore.ts` and both render the same primitives from
-`src/ui/`, so they cannot disagree about the current state.
+`src/ui/`, so they cannot disagree about the current state. The side panel subscribes to
+durable `meeting_events` through Supabase Realtime and rehydrates the shared store after
+each event; reconnects use the same path.
 
 ### Timer discipline
 
@@ -90,15 +92,18 @@ npm run watch        # rebuild on change
 `dist/`. Open any Google Meet call; the overlay appears top-right and the toolbar button
 opens the side panel.
 
-Permissions are deliberately minimal: `storage` and `sidePanel`, with a host permission
-limited to `https://meet.google.com/*`. No `scripting`, no `tabs` read access, no
-notifications yet (Phase 6).
+Permissions are deliberately minimal: `storage`, `sidePanel`, and `notifications`, with a
+host permission limited to `https://meet.google.com/*`. No `scripting` or `tabs` read
+access is required. Set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and
+`VITE_SUPABASE_ANON_KEY` for the extension, and the backend Supabase/CORS variables in
+`backend/.env.local`.
 
 ## Notes for the next phase
 
-- `meetingStore` is the only thing Phase 2 replaces with hydration; the `Meeting` type is
-  shaped to match the proposed `meeting_sessions` row plus its children.
-- Organizer mutation actions are stubbed as store methods (`setActionItemStatus`,
-  `updateMeeting`). Phase 3 adds the remaining ones behind the same interface, and Phase 6
-  layers an optimistic queue on top without touching components.
+- Apply migrations in order, including `004_realtime_events.sql`, to publish durable
+  meeting events to Supabase Realtime.
+- All organizer mutations go through the backend routes and database functions/RLS; the
+  client refreshes from the server instead of inventing timestamps or status.
+- The history tab is available inside an active workspace and uses the authenticated
+  `/api/history` route.
 - `stateVersion` is already incremented on every mutation, ready for stale-state rejection.
