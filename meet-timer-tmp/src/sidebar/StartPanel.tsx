@@ -107,7 +107,7 @@ export function StartPanel({ email, notice, onSignOut }: StartPanelProps) {
           ))}
         </nav>
 
-        <Card>
+        <Card title={mode === 'create' ? 'Start a new meeting' : 'Join a meeting'} subtitle={mode === 'create' ? 'Set the plan first. Start the timer when the discussion begins.' : 'Enter the organizer-provided code.'}>
           {notice && (
             <p className="mb-3 rounded-xl border border-ok-400/40 bg-ok-50 px-2.5 py-2 text-xs text-ok-700">
               {notice}
@@ -133,7 +133,7 @@ export function StartPanel({ email, notice, onSignOut }: StartPanelProps) {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-0.5 block text-[11px] text-ink-faint">Duration (minutes)</span>
+                  <span className="mb-0.5 block text-[11px] text-ink-faint">Planned duration (minutes)</span>
                   <input
                     type="number"
                     min={1}
@@ -144,7 +144,7 @@ export function StartPanel({ email, notice, onSignOut }: StartPanelProps) {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-0.5 block text-[11px] text-ink-faint">Agenda, one topic per line</span>
+                  <span className="mb-0.5 block text-[11px] text-ink-faint">Agenda topics <span className="text-ink-faint">(optional, one per line)</span></span>
                   <textarea
                     rows={4}
                     value={agenda}
@@ -202,7 +202,9 @@ export function StartPanel({ email, notice, onSignOut }: StartPanelProps) {
                     variant="ghost"
                     onClick={() => {
                       setError(null)
-                      void loadActiveMeeting(meeting.id)
+                      void loadActiveMeeting(meeting.id).catch((cause) => {
+                        setError(cause instanceof Error ? cause.message : 'Could not open the meeting')
+                      })
                     }}
                   >
                     {meeting.status === 'completed' ? 'View report' : 'Open'}

@@ -40,6 +40,7 @@ export function PanelApp() {
   useMeetingRealtime(meeting?.id ?? null)
   const [tab, setTab] = useState<Tab>('meeting')
   const [confirmEnd, setConfirmEnd] = useState(false)
+  const [confirmSwitch, setConfirmSwitch] = useState(false)
   const [meetingNotice, setMeetingNotice] = useState<string | null>(null)
 
   // `undefined` = still checking for a stored Supabase session.
@@ -87,9 +88,9 @@ export function PanelApp() {
         email={user.email}
         notice={meetingNotice}
         onSignOut={async () => {
+          await leaveMeeting()
           await signOut()
           setUser(null)
-          meetingStore.clear()
         }}
       />
     )
@@ -121,6 +122,10 @@ export function PanelApp() {
               size="sm"
               variant="ghost"
               onClick={async () => {
+                if (meeting.clock.status === 'active' || meeting.clock.status === 'paused') {
+                  setConfirmSwitch(true)
+                  return
+                }
                 await leaveMeeting()
                 setMeetingNotice('Meeting closed. Start a new meeting or reopen one from your recent meetings.')
               }}
@@ -131,8 +136,8 @@ export function PanelApp() {
               size="sm"
               variant="ghost"
               onClick={async () => {
+                await leaveMeeting()
                 await signOut()
-                meetingStore.clear()
                 setUser(null)
               }}
             >
@@ -341,6 +346,33 @@ export function PanelApp() {
                 }}
               >
                 End meeting
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmSwitch && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4">
+          <div className="w-full max-w-xs rounded-2xl border border-line bg-surface p-4 shadow-xl">
+            <h2 className="text-sm font-semibold text-ink">Switch meetings?</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              This only leaves the workspace. The current timer will keep its server state, and you can reopen it from Recent meetings.
+            </p>
+            <div className="mt-4 flex justify-end gap-1.5">
+              <Button size="sm" variant="ghost" onClick={() => setConfirmSwitch(false)}>
+                Stay here
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={async () => {
+                  setConfirmSwitch(false)
+                  await leaveMeeting()
+                  setMeetingNotice('Meeting closed. Start a new meeting or reopen one from your recent meetings.')
+                }}
+              >
+                Switch meetings
               </Button>
             </div>
           </div>
