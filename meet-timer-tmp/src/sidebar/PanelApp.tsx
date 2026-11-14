@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { controlMeeting, startTopic, updateActionStatus } from '../app/commands'
-import { retry, restoreSession } from '../app/session'
+import { leaveMeeting, retry, restoreSession } from '../app/session'
 import { currentUser, signOut, type AuthResult } from '../backend/auth'
 import { useClockTick } from '../hooks/useClockTick'
 import { useMeetingRealtime } from '../hooks/useMeetingRealtime'
@@ -39,6 +39,8 @@ export function PanelApp() {
   const { meeting, now, role, status, error } = useMeetingState()
   useMeetingRealtime(meeting?.id ?? null)
   const [tab, setTab] = useState<Tab>('meeting')
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [meetingNotice, setMeetingNotice] = useState<string | null>(null)
 
   // `undefined` = still checking for a stored Supabase session.
   const [user, setUser] = useState<AuthResult | null | undefined>(undefined)
@@ -83,6 +85,7 @@ export function PanelApp() {
     return (
       <StartPanel
         email={user.email}
+        notice={meetingNotice}
         onSignOut={async () => {
           await signOut()
           setUser(null)
@@ -113,17 +116,29 @@ export function PanelApp() {
               {meeting.joinCode} · v{meeting.stateVersion}
             </p>
           </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={async () => {
-              await signOut()
-              meetingStore.clear()
-              setUser(null)
-            }}
-          >
-            Sign out
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={async () => {
+                await leaveMeeting()
+                setMeetingNotice('Meeting closed. Start a new meeting or reopen one from your recent meetings.')
+              }}
+            >
+              Switch
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={async () => {
+                await signOut()
+                meetingStore.clear()
+                setUser(null)
+              }}
+            >
+              Sign out
+            </Button>
+          </div>
         </div>
 
         <nav className="mt-2 flex gap-1 overflow-x-auto no-scrollbar" aria-label="Sections">
@@ -192,13 +207,13 @@ export function PanelApp() {
                   planned {formatClock(meeting.clock.plannedDurationMs)}
                 </span>
               </div>
-              {!readOnly && (
+              {!readOnly && meeting.clock.status !== 'completed' && (
                 <div className="mt-2 flex gap-1.5">
                   {meeting.clock.status === 'active' ? (
                     <Button size="sm" variant="secondary" onClick={() => void controlMeeting(meeting.id, 'pause')}>
                       Pause
                     </Button>
-                  ) : (
+                  ) : meeting.clock.status === 'upcoming' || meeting.clock.status === 'paused' ? (
                     <Button
                       size="sm"
                       variant="primary"
@@ -206,12 +221,17 @@ export function PanelApp() {
                         void controlMeeting(meeting.id, meeting.clock.status === 'paused' ? 'resume' : 'start')
                       }
                     >
-                      {meeting.clock.status === 'paused' ? 'Resume' : 'Start'}
+                      {meeting.clock.status === 'paused' ? 'Resume timer' : 'Start timer'}
                     </Button>
-                  )}
-                  <Button size="sm" variant="ghost" onClick={() => void controlMeeting(meeting.id, 'end')}>
+                  ) : null}
+                  <Button size="sm" variant="danger" onClick={() => setConfirmEnd(true)}>
                     End
                   </Button>
+                </div>
+              )}
+              {meeting.clock.status === 'completed' && (
+                <div className="mt-2 rounded-xl border border-line bg-surface-sunken px-2.5 py-2 text-xs text-ink-muted">
+                  This meeting is complete. Its report is available in the Report tab, and it will not reopen automatically.
                 </div>
               )}
             </Card>
@@ -294,8 +314,38 @@ export function PanelApp() {
       </main>
 
       <footer className="border-t border-line bg-surface px-3 py-2 text-[10px] text-ink-faint">
-        Phase 3 · server-owned clock · sequenced state
+        Server-owned clock · sequenced state
       </footer>
+
+      {confirmEnd && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4">
+          <div className="w-full max-w-xs rounded-2xl border border-line bg-surface p-4 shadow-xl">
+            <h2 className="text-sm font-semibold text-ink">End this meeting?</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              This stops the timer and marks the meeting complete. You can still view its report later, but it cannot be resumed.
+            </p>
+            <div className="mt-4 flex justify-end gap-1.5">
+              <Button size="sm" variant="ghost" onClick={() => setConfirmEnd(false)}>
+                Keep meeting
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={async () => {
+                  setConfirmEnd(false)
+                  await controlMeeting(meeting.id, 'end')
+                  if (meetingStore.getSnapshot().meeting?.clock.status === 'completed') {
+                    await leaveMeeting()
+                    setMeetingNotice('Meeting ended. Start a new meeting or reopen this one from your recent meetings.')
+                  }
+                }}
+              >
+                End meeting
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -141,7 +141,19 @@ export async function updateActionItemStatus(meetingId: string, itemId: string, 
   return response.json()
 }
 
-export async function fetchHistory() {
+export interface HistoryMeeting {
+  id: string
+  title: string
+  status: 'upcoming' | 'active' | 'paused' | 'completed'
+  planned_duration: number
+  accumulated_duration: number
+  ended_at: string | null
+  created_at: string
+  created_by: string
+  role: 'organizer' | 'participant'
+}
+
+export async function fetchHistory(): Promise<{ meetings: HistoryMeeting[] }> {
   const response = await authedFetch('/api/history')
-  return response.json() as Promise<{ meetings: unknown[] }>
+  return response.json() as Promise<{ meetings: HistoryMeeting[] }>
 }

@@ -20,7 +20,11 @@ export async function loadActiveMeeting(meetingId: string): Promise<void> {
     }
     const meeting = await fetchMeetingBundle(meetingId)
     const role = meeting.participants.find((p) => p.id === user.userId)?.role ?? 'participant'
-    await chrome.storage.local.set({ [ACTIVE_MEETING_KEY]: meetingId })
+    if (meeting.clock.status === 'completed') {
+      await chrome.storage.local.remove(ACTIVE_MEETING_KEY)
+    } else {
+      await chrome.storage.local.set({ [ACTIVE_MEETING_KEY]: meetingId })
+    }
     meetingStore.hydrate(meeting, role, meeting.stateVersion)
   } catch (error) {
     meetingStore.setError(error instanceof Error ? error.message : 'Could not load the meeting')
@@ -32,6 +36,11 @@ export async function restoreSession(): Promise<string | null> {
   const meetingId = stored[ACTIVE_MEETING_KEY] as string | undefined
   if (!meetingId) return null
   await loadActiveMeeting(meetingId)
+  const restored = meetingStore.getSnapshot().meeting
+  if (restored?.id !== meetingId || restored.clock.status === 'completed') {
+    meetingStore.clear()
+    return null
+  }
   return meetingId
 }
 
