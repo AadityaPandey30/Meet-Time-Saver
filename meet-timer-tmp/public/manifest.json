@@ -37,7 +37,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/sidebar/index.html", "src/overlay/index.html"],
+      "resources": ["src/sidebar/index.html"],
       "matches": ["https://meet.google.com/*"]
     }
   ]

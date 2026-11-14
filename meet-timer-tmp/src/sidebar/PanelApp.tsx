@@ -1,0 +1,299 @@
+import { useEffect, useMemo, useState } from 'react'
+import { controlMeeting, startTopic } from '../app/commands'
+import { retry, restoreSession } from '../app/session'
+import { currentUser, signOut, type AuthResult } from '../backend/auth'
+import { useClockTick } from '../hooks/useClockTick'
+import { buildReport } from '../lib/report'
+import { currentTopic, formatClock, meetingElapsedMs, meetingProgress, meetingRemainingMs, topicProgress } from '../lib/time'
+import { computeWarnings, pendingTopics } from '../lib/warnings'
+import { meetingStore, useMeetingState } from '../store/meetingStore'
+import { AgendaSection } from '../sections/AgendaSection'
+import { ActionsSection, DecisionsSection, } from '../sections/OutcomesSection'
+import { ParkingSection } from '../sections/ParkingSection'
+import { ReportView } from '../sections/ReportView'
+import { Badge } from '../ui/Badge'
+import { AuthPanel } from './AuthPanel'
+import { StartPanel } from './StartPanel'
+import { Button } from '../ui/Button'
+import { Card, EmptyState } from '../ui/Card'
+import { ProgressRing } from '../ui/Progress'
+import { TimerDisplay } from '../ui/TimerDisplay'
+import { WarningBanner } from '../ui/WarningBanner'
+
+type Tab = 'meeting' | 'agenda' | 'parking' | 'outcomes' | 'report'
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'meeting', label: 'Overview' },
+  { id: 'agenda', label: 'Agenda' },
+  { id: 'parking', label: 'Parking' },
+  { id: 'outcomes', label: 'Outcomes' },
+  { id: 'report', label: 'Report' },
+]
+
+export function PanelApp() {
+  useClockTick()
+  const { meeting, now, role, status, error } = useMeetingState()
+  const [tab, setTab] = useState<Tab>('meeting')
+
+  // `undefined` = still checking for a stored Supabase session.
+  const [user, setUser] = useState<AuthResult | null | undefined>(undefined)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      const session = await currentUser().catch(() => null)
+      if (cancelled) return
+      setUser(session)
+      if (session) await restoreSession()
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const readOnly = role === 'participant'
+  const warnings = useMemo(() => (meeting ? computeWarnings(meeting, now) : []), [meeting, now])
+  const report = useMemo(() => (meeting ? buildReport(meeting, now) : null), [meeting, now])
+
+  if (user === undefined) {
+    return (
+      <div className="mt-root flex min-h-screen items-center justify-center bg-surface-sunken p-6">
+        <p className="text-xs text-ink-muted">Checking session</p>
+      </div>
+    )
+  }
+
+  if (user === null) {
+    return (
+      <AuthPanel
+        onSignedIn={async () => {
+          const session = await currentUser()
+          setUser(session)
+          if (session) await restoreSession()
+        }}
+      />
+    )
+  }
+
+  if (!meeting) {
+    return (
+      <StartPanel
+        email={user.email}
+        onSignOut={async () => {
+          await signOut()
+          setUser(null)
+          meetingStore.clear()
+        }}
+      />
+    )
+  }
+
+  const topic = currentTopic(meeting)
+  const elapsed = meetingElapsedMs(meeting, now)
+  const remaining = meetingRemainingMs(meeting, now)
+  const progress = meetingProgress(meeting, now)
+  const tone = progress >= 1 ? 'urgent' : progress >= 0.8 ? 'gentle' : 'neutral'
+  const pending = pendingTopics(meeting)
+  const pendingParking = meeting.parkingLot.filter((item) => item.status === 'pending').length
+
+  return (
+    <div className="mt-root min-h-screen bg-surface-sunken text-ink">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface px-3 pb-0 pt-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-[13px] font-semibold">{meeting.title}</span>
+              <Badge tone={readOnly ? 'neutral' : 'brand'}>{readOnly ? 'View only' : 'Organizer'}</Badge>
+            </div>
+            <p className="mt-0.5 truncate text-[11px] text-ink-faint">
+              {meeting.joinCode} · v{meeting.stateVersion}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={async () => {
+              await signOut()
+              meetingStore.clear()
+              setUser(null)
+            }}
+          >
+            Sign out
+          </Button>
+        </div>
+
+        <nav className="mt-2 flex gap-1 overflow-x-auto no-scrollbar" aria-label="Sections">
+          {TABS.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => setTab(entry.id)}
+              aria-current={tab === entry.id}
+              className={[
+                'relative shrink-0 rounded-t-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+                tab === entry.id
+                  ? 'border-b-2 border-brand-500 text-ink'
+                  : 'border-b-2 border-transparent text-ink-muted hover:text-ink',
+              ].join(' ')}
+            >
+              {entry.label}
+              {entry.id === 'parking' && pendingParking > 0 && (
+                <span className="ml-1 rounded-full bg-warn-50 px-1 text-[10px] text-warn-700">{pendingParking}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      <main className="space-y-3 p-3">
+        {error && status === 'error' && (
+          <div className="rounded-xl border border-urgent-500/40 bg-urgent-50 px-2 py-1.5 text-[11px] text-urgent-700">
+            <span>{error}</span>
+            <Button size="sm" variant="ghost" onClick={() => void retry()}>
+              Retry
+            </Button>
+          </div>
+        )}
+        {warnings.length > 0 && <WarningBanner warnings={warnings} />}
+
+        {tab === 'meeting' && (
+          <>
+            <Card title="Meeting clock">
+              <div className="flex items-start gap-3">
+                <ProgressRing value={progress} tone={tone} size={56} stroke={5}>
+                  <span className="text-[10px] font-semibold tabular-nums text-ink-muted">
+                    {Math.round(Math.min(1, Math.max(0, progress)) * 100)}%
+                  </span>
+                </ProgressRing>
+                <div className="min-w-0 flex-1">
+                  <TimerDisplay
+                    elapsedMs={elapsed}
+                    remainingMs={remaining}
+                    progress={progress}
+                    tone={tone}
+                    running={meeting.clock.status === 'active'}
+                  />
+                </div>
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <Badge tone={meeting.clock.status === 'active' ? 'ok' : 'neutral'}>
+                  {meeting.clock.status}
+                </Badge>
+                <span className="text-[11px] text-ink-faint">
+                  planned {formatClock(meeting.clock.plannedDurationMs)}
+                </span>
+              </div>
+              {!readOnly && (
+                <div className="mt-2 flex gap-1.5">
+                  {meeting.clock.status === 'active' ? (
+                    <Button size="sm" variant="secondary" onClick={() => void controlMeeting(meeting.id, 'pause')}>
+                      Pause
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() =>
+                        void controlMeeting(meeting.id, meeting.clock.status === 'paused' ? 'resume' : 'start')
+                      }
+                    >
+                      {meeting.clock.status === 'paused' ? 'Resume' : 'Start'}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => void controlMeeting(meeting.id, 'end')}>
+                    End
+                  </Button>
+                </div>
+              )}
+            </Card>
+
+            <Card title="Current topic">
+              {topic ? (
+                <>
+                  <p className="text-[13px] font-semibold text-ink">{topic.title}</p>
+                  <p className="mt-1 flex justify-between font-mono text-[11px] tabular-nums text-ink-muted">
+                    <span>{formatClock(topicProgress(topic, now) * topic.allocatedMs)} used</span>
+                    <span>of {formatClock(topic.allocatedMs)}</span>
+                  </p>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-sunken">
+                    <div
+                      className="h-full rounded-full bg-brand-500"
+                      style={{ width: `${Math.min(100, topicProgress(topic, now) * 100)}%` }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <EmptyState>No topic is running.</EmptyState>
+              )}
+            </Card>
+
+            <Card title="Session">
+              <div className="grid grid-cols-3 gap-1.5 text-center">
+                <Stat value={String(pending.length)} label="Pending" />
+                <Stat value={String(pendingParking)} label="Parked" />
+                <Stat value={String(meeting.actionItems.filter((i) => i.status !== 'completed').length)} label="Open acts" />
+              </div>
+              <div className="mt-2.5">
+                <p className="mb-1 text-[11px] uppercase tracking-wide text-ink-faint">Participants</p>
+                <ul className="space-y-1">
+                  {meeting.participants.map((person) => (
+                    <li key={person.id} className="flex items-center justify-between text-xs">
+                      <span className="truncate text-ink">{person.name}</span>
+                      <span className="flex items-center gap-1 text-[11px] text-ink-faint">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${person.online ? 'bg-ok-400' : 'bg-line'}`}
+                          aria-hidden
+                        />
+                        {person.role === 'organizer' ? 'organizer' : person.online ? 'online' : 'offline'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Card>
+          </>
+        )}
+
+        {tab === 'agenda' && (
+          <AgendaSection
+            agenda={meeting.agenda}
+            now={now}
+            currentId={meeting.currentAgendaItemId}
+            tone={tone}
+            readOnly={readOnly}
+            onActivate={(id) => void startTopic(meeting.id, id)}
+          />
+        )}
+
+        {tab === 'parking' && <ParkingSection items={meeting.parkingLot} now={now} />}
+
+        {tab === 'outcomes' && (
+          <>
+            <DecisionsSection decisions={meeting.decisions} />
+            <ActionsSection
+              decisions={meeting.decisions}
+              actionItems={meeting.actionItems}
+              readOnly={readOnly}
+              onCycleActionStatus={(id, next) => meetingStore.setActionItemStatus(id, next)}
+            />
+          </>
+        )}
+
+        {tab === 'report' && report && <ReportView report={report} />}
+      </main>
+
+      <footer className="border-t border-line bg-surface px-3 py-2 text-[10px] text-ink-faint">
+        Phase 3 · server-owned clock · sequenced state
+      </footer>
+    </div>
+  )
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rounded-xl bg-surface-sunken px-2 py-1.5">
+      <p className="font-mono text-sm font-semibold tabular-nums text-ink">{value}</p>
+      <p className="text-[10px] uppercase tracking-wide text-ink-faint">{label}</p>
+    </div>
+  )
+}

@@ -1,32 +1,104 @@
-# React + TypeScript + Vite
+# MeetTime — Meeting Discipline Assistant
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A Chrome (Manifest V3) extension for Google Meet that makes meeting duration, agenda
+progress, discussion time, decisions and action items visible to everyone in the call.
 
-Currently, two official plugins are available:
+It is **not** a recorder, transcriber, or AI note-taker. No audio, video, microphone or
+camera streams are ever touched, and nothing is inferred or generated.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Status
 
-## React Compiler
+| Phase | Scope | State |
+| --- | --- | --- |
+| 1 | Extension foundation + complete UI | **Done** (mock data only) |
+| 2 | Workspaces + Supabase auth | Not started |
+| 3 | Agenda manager + meeting timer | UI present, controls pending |
+| 4 | Parking lot | UI present, organizer actions pending |
+| 5 | Decisions + action items | UI present, organizer actions pending |
+| 6 | Realtime sync + notifications | Not started |
+| 7 | Closure + reporting | Report view built from captured data |
+| 8 | History + analytics | Not started |
+| 9 | Security, reliability, production | Not started |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Architecture
 
-## Expanding the Oxlint configuration
+Two surfaces, one state store, zero shared server polling:
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+- **Floating overlay** (`src/overlay/OverlayApp.tsx`) — a content script injected into
+  `meet.google.com`. Draggable, minimizable, hides entirely if closed. Defaults to the
+  top-right so it never covers Meet's bottom control bar.
+- **Side panel** (`src/sidebar/PanelApp.tsx`) — the full workspace, opened via
+  `chrome.sidePanel`. Tabs: Overview, Agenda, Parking, Outcomes, Report.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+Both read the same `src/store/meetingStore.ts` and both render the same primitives from
+`src/ui/`, so they cannot disagree about the current state.
+
+### Timer discipline
+
+No timer value is ever synced or persisted. `src/lib/time.ts` derives every displayed
+number from `startedAt` + `accumulatedMs` + running state. Consequences:
+
+- Pausing is exact — resuming adds the segment rather than counting wall clock.
+- Tab suspension self-corrects on the next tick instead of drifting.
+- Phase 6 only needs to broadcast `startedAt` / `accumulatedMs` / status, never a tick.
+
+### Warnings
+
+`src/lib/warnings.ts` derives warnings from the clock, so reconnecting clients cannot show
+a stale "time is up" banner. Defaults: gentle at 80 % of a topic's allocation, urgent at
+100 %, stronger at 200 %, plus meeting-level and pending-topic reminders. Thresholds are
+configurable via `DEFAULT_THRESHOLDS` in `src/types/meeting.ts`. Nothing auto-advances a
+topic.
+
+### CSS isolation
+
+`src/entry/mountShadowRoot.tsx` mounts React into a shadow root with the compiled
+Tailwind sheet plus `all: initial` at the boundary. Meet's styles cannot reach in, ours
+cannot leak out. The side panel uses the same path, so there is one rendering story.
+
+## Layout
+
+```
+src/
+  types/meeting.ts        Domain types (mirror the Phase 2 tables)
+  lib/time.ts             Authoritative-timestamp clock math + formatters
+  lib/warnings.ts         Derived warning thresholds
+  lib/report.ts           Meeting report + transparent discipline score
+  lib/mockData.ts         Phase 1 fixtures — deleted once Supabase hydration lands
+  store/meetingStore.ts   Single shared store (useSyncExternalStore)
+  hooks/                  Clock tick, drag behaviour
+  ui/                     Button, Card, Badge, Progress, TimerDisplay,
+                          AgendaRow, WarningBanner, NotificationToast, TopicTimeTable
+  sections/               Agenda, Parking, Decisions, Actions, Report
+  overlay/                Floating widget
+  sidebar/                Side panel workspace
+  entry/                  content.tsx, panel.tsx, mountShadowRoot.tsx, devPreview.tsx
+  background/             MV3 service worker
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Development
+
+```bash
+npm install
+npm run dev          # preview a surface: /?surface=panel or /?surface=overlay
+npm run typecheck
+npm run build        # emits dist/ — load this as an unpacked extension
+npm run watch        # rebuild on change
+```
+
+**Load it:** `chrome://extensions` → enable Developer mode → *Load unpacked* → select
+`dist/`. Open any Google Meet call; the overlay appears top-right and the toolbar button
+opens the side panel.
+
+Permissions are deliberately minimal: `storage` and `sidePanel`, with a host permission
+limited to `https://meet.google.com/*`. No `scripting`, no `tabs` read access, no
+notifications yet (Phase 6).
+
+## Notes for the next phase
+
+- `meetingStore` is the only thing Phase 2 replaces with hydration; the `Meeting` type is
+  shaped to match the proposed `meeting_sessions` row plus its children.
+- Organizer mutation actions are stubbed as store methods (`setActionItemStatus`,
+  `updateMeeting`). Phase 3 adds the remaining ones behind the same interface, and Phase 6
+  layers an optimistic queue on top without touching components.
+- `stateVersion` is already incremented on every mutation, ready for stale-state rejection.
