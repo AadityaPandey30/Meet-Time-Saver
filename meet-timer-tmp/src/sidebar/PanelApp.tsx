@@ -17,7 +17,8 @@ import { QuickCapture } from '../sections/QuickCapture'
 import { Badge } from '../ui/Badge'
 import { AuthPanel } from './AuthPanel'
 import { StartPanel } from './StartPanel'
-import { Button } from '../ui/Button'
+import { Icon } from '../ui/Icon'
+import { Button, IconButton } from '../ui/Button'
 import { Card, EmptyState } from '../ui/Card'
 import { ProgressRing } from '../ui/Progress'
 import { TimerDisplay } from '../ui/TimerDisplay'
@@ -60,7 +61,7 @@ export function PanelApp() {
     }
   }, [])
 
-  const readOnly = role === 'participant'
+  const timerReadOnly = role !== 'organizer'
   const warnings = useMemo(() => (meeting ? computeWarnings(meeting, now) : []), [meeting, now])
   const report = useMemo(() => (meeting ? buildReport(meeting, now) : null), [meeting, now])
   if (user === undefined) {
@@ -112,16 +113,15 @@ export function PanelApp() {
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[13px] font-semibold">{meeting.title}</span>
-              <Badge tone={readOnly ? 'neutral' : 'brand'}>{readOnly ? 'View only' : 'Organizer'}</Badge>
+              <Badge tone={timerReadOnly ? 'neutral' : 'brand'}>{timerReadOnly ? 'Participant' : 'Organizer'}</Badge>
             </div>
             <p className="mt-0.5 truncate text-[11px] text-ink-faint">
               {meeting.joinCode} · v{meeting.stateVersion}
             </p>
           </div>
           <div className="flex items-center gap-1">
-            <Button
-              size="sm"
-              variant="secondary"
+            <IconButton
+              label="Show floating timer"
               onClick={() => {
                 try {
                   chrome.runtime.sendMessage({ type: 'SHOW_OVERLAY' })
@@ -130,11 +130,10 @@ export function PanelApp() {
                 }
               }}
             >
-              Show floating timer
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
+              <Icon name="float" />
+            </IconButton>
+            <IconButton
+              label="Switch meeting"
               onClick={async () => {
                 if (meeting.clock.status === 'active' || meeting.clock.status === 'paused') {
                   setConfirmSwitch(true)
@@ -144,23 +143,22 @@ export function PanelApp() {
                 setMeetingNotice('Meeting closed. Start a new meeting or reopen one from your recent meetings.')
               }}
             >
-              Switch
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
+              <Icon name="switch" />
+            </IconButton>
+            <IconButton
+              label="Sign out"
               onClick={async () => {
                 await leaveMeeting()
                 await signOut()
                 setUser(null)
               }}
             >
-              Sign out
-            </Button>
+              <Icon name="signout" />
+            </IconButton>
           </div>
         </div>
 
-        <nav className="mt-2 flex gap-1 overflow-x-auto no-scrollbar" aria-label="Sections">
+        <nav className="fixed right-1 top-24 z-20 flex w-9 flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-1 shadow-panel backdrop-blur" aria-label="Sections">
           {TABS.map((entry) => (
             <button
               key={entry.id}
@@ -168,22 +166,26 @@ export function PanelApp() {
               onClick={() => setTab(entry.id)}
               aria-current={tab === entry.id}
               className={[
-                'relative shrink-0 rounded-t-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+                'group relative flex h-8 w-8 items-center justify-center rounded-xl text-xs font-medium transition-colors',
                 tab === entry.id
-                  ? 'border-b-2 border-brand-500 text-ink'
-                  : 'border-b-2 border-transparent text-ink-muted hover:text-ink',
+                  ? 'bg-brand-50 text-brand-700'
+                  : 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
               ].join(' ')}
+              title={entry.label}
             >
-              {entry.label}
+              <Icon name={entry.id === 'meeting' ? 'overview' : entry.id} />
+              <span className="pointer-events-none absolute right-10 hidden whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-[10px] font-medium text-white shadow-panel group-hover:block">
+                {entry.label}
+              </span>
               {entry.id === 'parking' && pendingParking > 0 && (
-                <span className="ml-1 rounded-full bg-warn-50 px-1 text-[10px] text-warn-700">{pendingParking}</span>
+                <span className="absolute right-0 top-0 rounded-full bg-warn-50 px-1 text-[9px] leading-3 text-warn-700">{pendingParking}</span>
               )}
             </button>
           ))}
         </nav>
       </header>
 
-      <main className="space-y-3 p-3">
+      <main className="space-y-3 p-3 pr-12">
         {error && status === 'error' && (
           <div className="rounded-xl border border-urgent-500/40 bg-urgent-50 px-2 py-1.5 text-[11px] text-urgent-700">
             <span>{error}</span>
@@ -213,7 +215,7 @@ export function PanelApp() {
                 </span>
               </div>
             </div>
-            <QuickCapture meeting={meeting} readOnly={readOnly} />
+            <QuickCapture meeting={meeting} readOnly={false} canControlTopic={!timerReadOnly} />
             <Card title="Meeting clock">
               <div className="flex items-start gap-3">
                 <ProgressRing value={progress} tone={tone} size={56} stroke={5}>
@@ -239,7 +241,7 @@ export function PanelApp() {
                   planned {formatClock(meeting.clock.plannedDurationMs)}
                 </span>
               </div>
-              {!readOnly && meeting.clock.status !== 'completed' && (
+              {!timerReadOnly && meeting.clock.status !== 'completed' && (
                 <div className="mt-2 flex gap-1.5">
                   {meeting.clock.status === 'active' ? (
                     <Button size="sm" variant="secondary" onClick={() => void controlMeeting(meeting.id, 'pause')}>
@@ -321,21 +323,21 @@ export function PanelApp() {
             now={now}
             currentId={meeting.currentAgendaItemId}
             tone={tone}
-            readOnly={readOnly}
+            readOnly={timerReadOnly}
             onActivate={(id) => void startTopic(meeting.id, id)}
           />
         )}
 
-        {tab === 'parking' && <ParkingSection items={meeting.parkingLot} now={now} meetingId={meeting.id} readOnly={readOnly} />}
+        {tab === 'parking' && <ParkingSection items={meeting.parkingLot} now={now} meetingId={meeting.id} readOnly={false} />}
 
         {tab === 'outcomes' && (
           <>
-            <DecisionsSection decisions={meeting.decisions} meetingId={meeting.id} readOnly={readOnly} />
+            <DecisionsSection decisions={meeting.decisions} meetingId={meeting.id} readOnly={false} />
             <ActionsSection
               decisions={meeting.decisions}
               actionItems={meeting.actionItems}
               meetingId={meeting.id}
-              readOnly={readOnly}
+              readOnly={false}
               onCycleActionStatus={(id, next) => void updateActionStatus(meeting.id, id, next)}
             />
           </>

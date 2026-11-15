@@ -37,7 +37,7 @@ export async function POST(request: Request, ctx: { params: { id: string } }) {
       .single()
 
     if (error) {
-      if (error.code === '42501') throw new HttpError(403, 'Only the organizer may create action items')
+      if (error.code === '42501') throw new HttpError(403, 'Only meeting participants may create action items')
       throw new HttpError(400, error.message, error.code)
     }
 
@@ -58,9 +58,8 @@ const patchSchema = z.object({
 })
 
 /**
- * Status updates are allowed for the organizer and for the assignee, which RLS
- * enforces (actions_update_assignee). No extra check here on purpose — the
- * database is the single authority.
+ * Status updates are allowed for every meeting participant; the database is the
+ * single authority.
  */
 export async function PATCH(request: Request, ctx: { params: { id: string } }) {
   try {
@@ -78,7 +77,7 @@ export async function PATCH(request: Request, ctx: { params: { id: string } }) {
       .single()
 
     if (error) {
-      if (error.code === '42501') throw new HttpError(403, 'Not allowed to update this action item')
+      if (error.code === '42501') throw new HttpError(403, 'Only meeting participants may update this action item')
       if (error.code === 'PGRST116') throw new HttpError(404, 'Action item not found')
       throw new HttpError(400, error.message, error.code)
     }

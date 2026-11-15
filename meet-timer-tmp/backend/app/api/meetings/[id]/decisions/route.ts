@@ -33,7 +33,7 @@ export async function POST(request: Request, ctx: { params: { id: string } }) {
       .single()
 
     if (error) {
-      if (error.code === '42501') throw new HttpError(403, 'Only the organizer may record decisions')
+      if (error.code === '42501') throw new HttpError(403, 'Only meeting participants may record decisions')
       throw new HttpError(400, error.message, error.code)
     }
 

@@ -4,6 +4,7 @@ import { useSpeechInput } from '../hooks/useSpeechInput'
 import type { Meeting } from '../types/meeting'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { Icon } from '../ui/Icon'
 
 type CaptureType = 'action' | 'decision' | 'parking' | 'topic'
 
@@ -17,9 +18,11 @@ const CAPTURE_TYPES: { id: CaptureType; label: string; hint: string }[] = [
 export function QuickCapture({
   meeting,
   readOnly,
+  canControlTopic = !readOnly,
 }: {
   meeting: Meeting
   readOnly: boolean
+  canControlTopic?: boolean
 }) {
   const [type, setType] = useState<CaptureType>('action')
   const [text, setText] = useState('')
@@ -58,7 +61,7 @@ export function QuickCapture({
   }
 
   async function finishCurrentTopic() {
-    if (!currentTopic || readOnly) return
+    if (!currentTopic || readOnly || !canControlTopic) return
     setBusy(true)
     try {
       await completeTopic(meeting.id, currentTopic.id)
@@ -111,9 +114,11 @@ export function QuickCapture({
               !speech.supported || readOnly ? 'cursor-not-allowed opacity-40' : '',
             ].join(' ')}
           >
-            {speech.listening ? '●' : '◉'}
+            <Icon name="mic" />
           </button>
         </div>
+        {speech.error && <p className="mt-1 text-[10px] text-danger-700">{speech.error}</p>}
+        {!speech.supported && <p className="mt-1 text-[10px] text-ink-faint">Voice input needs Chrome microphone access.</p>}
         <Button size="sm" variant="primary" disabled={readOnly || busy || !text.trim()} onClick={() => void submit()}>
           Save
         </Button>
@@ -136,7 +141,7 @@ export function QuickCapture({
           />
         </div>
       )}
-      {type === 'topic' && currentTopic && (
+      {type === 'topic' && currentTopic && canControlTopic && (
         <Button size="sm" variant="secondary" className="mt-2 w-full" disabled={readOnly || busy} onClick={() => void finishCurrentTopic()}>
           Mark “{currentTopic.title}” done
         </Button>

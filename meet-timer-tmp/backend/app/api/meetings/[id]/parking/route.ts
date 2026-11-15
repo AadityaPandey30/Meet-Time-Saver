@@ -32,7 +32,7 @@ export async function POST(request: Request, ctx: { params: { id: string } }) {
       .single()
 
     if (error) {
-      if (error.code === '42501') throw new HttpError(403, 'Only the organizer may add parking items')
+      if (error.code === '42501') throw new HttpError(403, 'Only meeting participants may add parking items')
       throw new HttpError(400, error.message, error.code)
     }
 
@@ -70,7 +70,7 @@ export async function PATCH(request: Request, ctx: { params: { id: string } }) {
       .single()
 
     if (error) {
-      if (error.code === '42501') throw new HttpError(403, 'Only the organizer may update parking items')
+      if (error.code === '42501') throw new HttpError(403, 'Only meeting participants may update parking items')
       if (error.code === 'PGRST116') throw new HttpError(404, 'Parking item not found')
       throw new HttpError(400, error.message, error.code)
     }

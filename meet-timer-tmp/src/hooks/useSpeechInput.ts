@@ -11,7 +11,7 @@ interface SpeechRecognitionLike extends EventTarget {
   start(): void
   stop(): void
   onend: (() => void) | null
-  onerror: ((event: Event) => void) | null
+  onerror: ((event: Event & { error?: string }) => void) | null
   onresult: ((event: SpeechRecognitionEventLike) => void) | null
 }
 
@@ -29,6 +29,7 @@ declare global {
 export function useSpeechInput(onText: (text: string) => void) {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const [listening, setListening] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const supported =
     typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
 
@@ -49,8 +50,9 @@ export function useSpeechInput(onText: (text: string) => void) {
     const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition
     if (!Recognition) return
     const recognition = new Recognition()
+    setError(null)
     recognition.continuous = false
-    recognition.interimResults = false
+    recognition.interimResults = true
     recognition.lang = navigator.language || 'en-US'
     recognition.onresult = (event) => {
       const transcript = Array.from(event.results)
@@ -59,12 +61,26 @@ export function useSpeechInput(onText: (text: string) => void) {
         .trim()
       if (transcript) onText(transcript)
     }
-    recognition.onerror = () => setListening(false)
+    recognition.onerror = (event) => {
+      setListening(false)
+      const message =
+        event.error === 'not-allowed' || event.error === 'service-not-allowed'
+          ? 'Microphone access was denied. Allow it in Chrome site settings and try again.'
+          : event.error === 'no-speech'
+            ? 'No speech detected. Try again when you are ready.'
+            : 'Voice input stopped. Try again.'
+      setError(message)
+    }
     recognition.onend = () => setListening(false)
     recognitionRef.current = recognition
     setListening(true)
-    recognition.start()
+    try {
+      recognition.start()
+    } catch {
+      setListening(false)
+      setError('Microphone could not start. Try again.')
+    }
   }
 
-  return { supported, listening, toggle }
+  return { supported, listening, error, toggle }
 }

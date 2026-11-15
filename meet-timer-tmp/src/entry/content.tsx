@@ -16,7 +16,6 @@ function ensureMounted() {
 }
 
 function start() {
-  if (!location.pathname.match(/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}/)) return
   ensureMounted()
 
   const observer = new MutationObserver(() => {
