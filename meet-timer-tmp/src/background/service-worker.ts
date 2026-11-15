@@ -15,11 +15,25 @@ async function openSidePanelFor(windowId: number) {
   }
 }
 
-async function showOverlayOnActiveMeetTab(): Promise<boolean> {
+async function showOverlayOnActiveMeetTab(): Promise<{ ok: boolean; error?: string }> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  if (!tab?.id || !isMeetTab(tab.url)) return false
-  await chrome.tabs.sendMessage(tab.id, { type: 'SHOW_OVERLAY' })
-  return true
+  if (!tab?.id || !isMeetTab(tab.url)) {
+    return { ok: false, error: 'Open MeetTime while a Google Meet tab is active.' }
+  }
+
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: 'SHOW_OVERLAY' })
+    return { ok: true }
+  } catch {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] })
+      await chrome.tabs.sendMessage(tab.id, { type: 'SHOW_OVERLAY' })
+      return { ok: true }
+    } catch (error) {
+      console.warn('[MeetTime] overlay injection failed', error)
+      return { ok: false, error: 'Reload the Google Meet tab, then try Show floating timer again.' }
+    }
+  }
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -41,7 +55,9 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage | { type: 'SHOW_
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (tab.windowId !== undefined) await openSidePanelFor(tab.windowId)
-  if (isMeetTab(tab.url)) await chrome.tabs.sendMessage(tab.id!, { type: 'TOGGLE_OVERLAY' }).catch(() => {})
+  if (isMeetTab(tab.url) && tab.id !== undefined) {
+    await showOverlayOnActiveMeetTab()
+  }
 })
 
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
@@ -52,8 +68,8 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
   }
   if (message.type === 'SHOW_OVERLAY') {
     void showOverlayOnActiveMeetTab()
-      .then((ok) => sendResponse({ ok }))
-      .catch(() => sendResponse({ ok: false }))
+      .then((response) => sendResponse(response))
+      .catch(() => sendResponse({ ok: false, error: 'The floating timer could not be opened.' }))
   }
   return true
 })

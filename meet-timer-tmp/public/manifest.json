@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Keep meetings on track: agenda timers, parking lot, decisions and action items, live inside Google Meet.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "sidePanel", "notifications", "tabs"],
+  "permissions": ["storage", "sidePanel", "notifications", "tabs", "scripting"],
   "host_permissions": ["https://meet.google.com/*"],
   "background": {
     "service_worker": "background.js",

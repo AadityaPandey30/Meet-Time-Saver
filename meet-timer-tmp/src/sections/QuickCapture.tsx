@@ -29,7 +29,7 @@ export function QuickCapture({
   const [assignee, setAssignee] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [busy, setBusy] = useState(false)
-  const speech = useSpeechInput((transcript) => setText((current) => `${current} ${transcript}`.trim()))
+  const speech = useSpeechInput((transcript) => setText((current) => (current ? `${current} ${transcript}` : transcript)))
 
   const currentTopic = meeting.currentAgendaItemId
     ? meeting.agenda.find((item) => item.id === meeting.currentAgendaItemId)
@@ -105,9 +105,9 @@ export function QuickCapture({
           />
           <button
             type="button"
-            disabled={!speech.supported || readOnly}
-            onClick={speech.toggle}
-            title={speech.supported ? 'Use voice input' : 'Voice input is not supported in this browser'}
+            disabled={!speech.supported || readOnly || speech.requestingPermission}
+            onClick={() => void speech.toggle()}
+            title={speech.supported ? (speech.listening ? 'Stop voice input' : 'Start voice input') : 'Voice input is not supported in this browser'}
             className={[
               'absolute bottom-1.5 right-1.5 rounded-lg p-1.5 text-xs transition-colors',
               speech.listening ? 'bg-danger-50 text-danger-700 animate-pulse' : 'text-ink-muted hover:bg-brand-50 hover:text-brand-600',
@@ -117,12 +117,24 @@ export function QuickCapture({
             <Icon name="mic" />
           </button>
         </div>
-        {speech.error && <p className="mt-1 text-[10px] text-danger-700">{speech.error}</p>}
-        {!speech.supported && <p className="mt-1 text-[10px] text-ink-faint">Voice input needs Chrome microphone access.</p>}
         <Button size="sm" variant="primary" disabled={readOnly || busy || !text.trim()} onClick={() => void submit()}>
           Save
         </Button>
       </div>
+      {speech.requestingPermission && <p className="mt-1 text-[10px] text-ink-muted">Requesting microphone access…</p>}
+      {speech.error && (
+        <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-danger-700">
+          <p>{speech.error}</p>
+          <button
+            type="button"
+            className="shrink-0 font-semibold underline underline-offset-2"
+            onClick={speech.openMicrophoneSettings}
+          >
+            Open settings
+          </button>
+        </div>
+      )}
+      {!speech.supported && <p className="mt-1 text-[10px] text-ink-faint">Voice input needs Chrome microphone access.</p>}
       {type === 'action' && (
         <div className="mt-1.5 flex gap-1.5">
           <input

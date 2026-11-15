@@ -12,6 +12,8 @@ let hidden = false
 
 function ensureMounted() {
   if (mounted && document.contains(mounted.host)) return
+  const existing = document.getElementById('meettime-root')
+  if (existing) return
   mounted = mountInShadowRoot(document.body, () => <OverlayApp />)
 }
 

@@ -44,6 +44,7 @@ export function PanelApp() {
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [confirmSwitch, setConfirmSwitch] = useState(false)
   const [meetingNotice, setMeetingNotice] = useState<string | null>(null)
+  const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null)
 
   // `undefined` = still checking for a stored Supabase session.
   const [user, setUser] = useState<AuthResult | null | undefined>(undefined)
@@ -122,11 +123,21 @@ export function PanelApp() {
           <div className="flex items-center gap-1">
             <IconButton
               label="Show floating timer"
-              onClick={() => {
+              onClick={async () => {
+                setWorkspaceNotice(null)
                 try {
-                  chrome.runtime.sendMessage({ type: 'SHOW_OVERLAY' })
+                  if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+                    setWorkspaceNotice('The floating timer is available after loading MeetTime as an extension.')
+                    return
+                  }
+                  const response = await chrome.runtime.sendMessage({ type: 'SHOW_OVERLAY' }) as
+                    | { ok?: boolean; error?: string }
+                    | undefined
+                  if (!response?.ok) {
+                    setWorkspaceNotice(response?.error ?? 'The floating timer could not be opened.')
+                  }
                 } catch {
-                  // The dev preview has no extension service worker.
+                  setWorkspaceNotice('Reload the Google Meet tab, then try Show floating timer again.')
                 }
               }}
             >
@@ -186,6 +197,11 @@ export function PanelApp() {
       </header>
 
       <main className="space-y-3 p-3 pr-12">
+        {workspaceNotice && (
+          <div className="rounded-xl border border-warn-200 bg-warn-50 px-2.5 py-2 text-[11px] text-warn-700">
+            {workspaceNotice}
+          </div>
+        )}
         {error && status === 'error' && (
           <div className="rounded-xl border border-urgent-500/40 bg-urgent-50 px-2 py-1.5 text-[11px] text-urgent-700">
             <span>{error}</span>

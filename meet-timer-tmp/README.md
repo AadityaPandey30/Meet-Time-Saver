@@ -103,8 +103,9 @@ and update agenda entries, parked items, decisions, and action items. Only the o
 can start, pause, resume, or end meeting/topic timers.
 
 Permissions are deliberately minimal: `storage`, `sidePanel`, `notifications`, and `tabs`
-for locating the active Meet tab when revealing the floating timer, with a host permission
-limited to `https://meet.google.com/*`. No `scripting` permission is required. Set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and
+for locating the active Meet tab, plus `scripting` only as a fallback when a Meet tab was
+opened before the extension content script loaded. The host permission is limited to
+`https://meet.google.com/*`. Set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and
 `VITE_SUPABASE_ANON_KEY` for the extension, and the backend Supabase/CORS variables in
 `backend/.env.local`.
 
