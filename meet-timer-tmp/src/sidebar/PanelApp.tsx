@@ -169,7 +169,7 @@ export function PanelApp() {
           </div>
         </div>
 
-        <div className="group fixed right-2 top-24 z-20 flex flex-row-reverse items-center gap-1" aria-label="Section navigation">
+        <div className="group fixed right-2 top-24 z-20 flex flex-col items-end gap-1" aria-label="Section navigation">
           <button
             type="button"
             aria-label="Open section navigation"
@@ -179,7 +179,7 @@ export function PanelApp() {
             <Icon name={tab === 'meeting' ? 'overview' : tab} />
           </button>
           <nav
-            className="pointer-events-none flex max-w-0 -translate-x-1 items-center gap-1 overflow-hidden rounded-2xl border border-line bg-surface/95 p-1 opacity-0 shadow-panel backdrop-blur transition-all duration-150 group-hover:pointer-events-auto group-hover:max-w-[15rem] group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:max-w-[15rem] group-focus-within:translate-x-0 group-focus-within:opacity-100"
+            className="pointer-events-none flex max-h-0 -translate-y-1 flex-col items-center gap-1 overflow-hidden rounded-2xl border border-line bg-surface/95 p-0 opacity-0 shadow-panel backdrop-blur transition-all duration-150 group-hover:pointer-events-auto group-hover:max-h-[20rem] group-hover:translate-y-0 group-hover:p-1 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:max-h-[20rem] group-focus-within:translate-y-0 group-focus-within:p-1 group-focus-within:opacity-100"
             aria-label="Sections"
           >
             {TABS.map((entry) => (
@@ -197,7 +197,7 @@ export function PanelApp() {
                 title={entry.label}
               >
                 <Icon name={entry.id === 'meeting' ? 'overview' : entry.id} />
-                <span className="pointer-events-none absolute right-0 top-10 hidden whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-[10px] font-medium text-white shadow-panel group-hover/nav:block">
+                <span className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-[10px] font-medium text-white shadow-panel group-hover/nav:block">
                   {entry.label}
                 </span>
                 {entry.id === 'parking' && pendingParking > 0 && (
