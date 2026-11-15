@@ -169,34 +169,49 @@ export function PanelApp() {
           </div>
         </div>
 
-        <nav className="fixed right-1 top-24 z-20 flex w-9 flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-1 shadow-panel backdrop-blur" aria-label="Sections">
-          {TABS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => setTab(entry.id)}
-              aria-current={tab === entry.id}
-              className={[
-                'group relative flex h-8 w-8 items-center justify-center rounded-xl text-xs font-medium transition-colors',
-                tab === entry.id
-                  ? 'bg-brand-50 text-brand-700'
-                  : 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
-              ].join(' ')}
-              title={entry.label}
-            >
-              <Icon name={entry.id === 'meeting' ? 'overview' : entry.id} />
-              <span className="pointer-events-none absolute right-10 hidden whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-[10px] font-medium text-white shadow-panel group-hover:block">
-                {entry.label}
-              </span>
-              {entry.id === 'parking' && pendingParking > 0 && (
-                <span className="absolute right-0 top-0 rounded-full bg-warn-50 px-1 text-[9px] leading-3 text-warn-700">{pendingParking}</span>
-              )}
-            </button>
-          ))}
-        </nav>
+        <div className="group fixed right-2 top-24 z-20 flex flex-row-reverse items-center gap-1" aria-label="Section navigation">
+          <button
+            type="button"
+            aria-label="Open section navigation"
+            aria-haspopup="menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line/70 bg-surface/55 text-ink-muted shadow-sm backdrop-blur transition-all duration-150 hover:bg-surface/90 hover:text-ink group-focus-within:bg-surface/90 group-focus-within:text-ink"
+          >
+            <Icon name={tab === 'meeting' ? 'overview' : tab} />
+          </button>
+          <nav
+            className="pointer-events-none flex max-w-0 -translate-x-1 items-center gap-1 overflow-hidden rounded-2xl border border-line bg-surface/95 p-1 opacity-0 shadow-panel backdrop-blur transition-all duration-150 group-hover:pointer-events-auto group-hover:max-w-[15rem] group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:max-w-[15rem] group-focus-within:translate-x-0 group-focus-within:opacity-100"
+            aria-label="Sections"
+          >
+            {TABS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setTab(entry.id)}
+                aria-current={tab === entry.id}
+                className={[
+                  'group/nav relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-medium transition-colors',
+                  tab === entry.id
+                    ? 'bg-brand-50 text-brand-700'
+                    : 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
+                ].join(' ')}
+                title={entry.label}
+              >
+                <Icon name={entry.id === 'meeting' ? 'overview' : entry.id} />
+                <span className="pointer-events-none absolute right-0 top-10 hidden whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-[10px] font-medium text-white shadow-panel group-hover/nav:block">
+                  {entry.label}
+                </span>
+                {entry.id === 'parking' && pendingParking > 0 && (
+                  <span className="absolute right-0 top-0 rounded-full bg-warn-50 px-1 text-[9px] leading-3 text-warn-700">
+                    {pendingParking}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+        </div>
       </header>
 
-      <main className="space-y-3 p-3 pr-12">
+      <main className="space-y-3 p-3">
         {workspaceNotice && (
           <div className="rounded-xl border border-warn-200 bg-warn-50 px-2.5 py-2 text-[11px] text-warn-700">
             {workspaceNotice}
