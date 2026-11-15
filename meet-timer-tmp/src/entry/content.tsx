@@ -32,6 +32,10 @@ chrome.runtime.onMessage.addListener((message: { type?: string }) => {
     if (!hidden) ensureMounted()
     else mounted?.unmount()
   }
+  if (message?.type === 'SHOW_OVERLAY') {
+    hidden = false
+    ensureMounted()
+  }
 })
 
 if (document.readyState === 'loading') {

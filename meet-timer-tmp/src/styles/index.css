@@ -33,3 +33,8 @@
   outline: 2px solid theme('colors.brand.500');
   outline-offset: 2px;
 }
+
+.mt-root input::placeholder,
+.mt-root textarea::placeholder {
+  color: theme('colors.ink.faint');
+}

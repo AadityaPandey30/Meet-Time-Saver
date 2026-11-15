@@ -35,6 +35,11 @@ Both read the same `src/store/meetingStore.ts` and both render the same primitiv
 durable `meeting_events` through Supabase Realtime and rehydrates the shared store after
 each event; reconnects use the same path.
 
+The Overview tab includes a quick-capture composer for tasks, decisions, parked topics,
+and unplanned agenda items. Chrome's speech recognition is used when available, with
+typing as the fallback. The `Show floating timer` action explicitly reveals the overlay
+on the active Google Meet tab.
+
 ### Timer discipline
 
 No timer value is ever synced or persisted. `src/lib/time.ts` derives every displayed

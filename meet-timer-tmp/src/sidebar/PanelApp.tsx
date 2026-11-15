@@ -13,6 +13,7 @@ import { ActionsSection, DecisionsSection, } from '../sections/OutcomesSection'
 import { ParkingSection } from '../sections/ParkingSection'
 import { ReportView } from '../sections/ReportView'
 import { HistorySection } from '../sections/HistorySection'
+import { QuickCapture } from '../sections/QuickCapture'
 import { Badge } from '../ui/Badge'
 import { AuthPanel } from './AuthPanel'
 import { StartPanel } from './StartPanel'
@@ -120,6 +121,19 @@ export function PanelApp() {
           <div className="flex items-center gap-1">
             <Button
               size="sm"
+              variant="secondary"
+              onClick={() => {
+                try {
+                  chrome.runtime.sendMessage({ type: 'SHOW_OVERLAY' })
+                } catch {
+                  // The dev preview has no extension service worker.
+                }
+              }}
+            >
+              Show floating timer
+            </Button>
+            <Button
+              size="sm"
               variant="ghost"
               onClick={async () => {
                 if (meeting.clock.status === 'active' || meeting.clock.status === 'paused') {
@@ -187,6 +201,19 @@ export function PanelApp() {
 
         {tab === 'meeting' && (
           <>
+            <div className="rounded-2xl bg-gradient-to-r from-brand-600 to-brand-500 px-3.5 py-3 text-white shadow-panel">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">MeetTime workspace</p>
+              <div className="mt-1 flex items-end justify-between gap-3">
+                <div>
+                  <h1 className="text-base font-semibold">Keep the conversation moving.</h1>
+                  <p className="mt-0.5 text-xs text-white/75">Capture outcomes without leaving the meeting.</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-white/15 px-2 py-1 text-[10px] font-medium text-white">
+                  Floating timer on
+                </span>
+              </div>
+            </div>
+            <QuickCapture meeting={meeting} readOnly={readOnly} />
             <Card title="Meeting clock">
               <div className="flex items-start gap-3">
                 <ProgressRing value={progress} tone={tone} size={56} stroke={5}>

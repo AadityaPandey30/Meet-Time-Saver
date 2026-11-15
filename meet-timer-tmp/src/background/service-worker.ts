@@ -1,8 +1,9 @@
 /// <reference types="chrome" />
 
 type OpenPanelMessage = { type: 'OPEN_SIDE_PANEL'; windowId?: number }
+type ShowOverlayMessage = { type: 'SHOW_OVERLAY' }
 
-type ExtensionMessage = OpenPanelMessage
+type ExtensionMessage = OpenPanelMessage | ShowOverlayMessage
 
 const isMeetTab = (url?: string): boolean => !!url && url.startsWith('https://meet.google.com/')
 
@@ -12,6 +13,13 @@ async function openSidePanelFor(windowId: number) {
   } catch (error) {
     console.warn('[MeetTime] sidePanel.open failed', error)
   }
+}
+
+async function showOverlayOnActiveMeetTab(): Promise<boolean> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  if (!tab?.id || !isMeetTab(tab.url)) return false
+  await chrome.tabs.sendMessage(tab.id, { type: 'SHOW_OVERLAY' })
+  return true
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -41,6 +49,11 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
     const windowId = message.windowId ?? sender.tab?.windowId
     if (windowId !== undefined) void openSidePanelFor(windowId)
     sendResponse({ ok: windowId !== undefined })
+  }
+  if (message.type === 'SHOW_OVERLAY') {
+    void showOverlayOnActiveMeetTab()
+      .then((ok) => sendResponse({ ok }))
+      .catch(() => sendResponse({ ok: false }))
   }
   return true
 })
