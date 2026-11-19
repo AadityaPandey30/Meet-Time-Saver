@@ -124,14 +124,30 @@ export function QuickCapture({
       {speech.requestingPermission && <p className="mt-1 text-[10px] text-ink-muted">Requesting microphone access…</p>}
       {speech.error && (
         <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-danger-700">
-          <p>{speech.error}</p>
-          <button
-            type="button"
-            className="shrink-0 font-semibold underline underline-offset-2"
-            onClick={speech.openMicrophoneSettings}
-          >
-            Open settings
-          </button>
+          <div className="min-w-0">
+            <p>{speech.error}</p>
+            {speech.supported && (
+              <p className="mt-1 break-all text-[9px] text-ink-faint">
+                Extension site: {speech.microphoneOrigin}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <button
+              type="button"
+              className="font-semibold underline underline-offset-2"
+              onClick={speech.openMicrophoneSettings}
+            >
+              Open settings
+            </button>
+            <button
+              type="button"
+              className="text-[9px] text-brand-700"
+              onClick={() => void navigator.clipboard?.writeText(speech.microphoneOrigin)}
+            >
+              Copy site
+            </button>
+          </div>
         </div>
       )}
       {!speech.supported && <p className="mt-1 text-[10px] text-ink-faint">Voice input needs Chrome microphone access.</p>}

@@ -120,5 +120,18 @@ export function useSpeechInput(onText: (text: string) => void) {
     }
   }
 
-  return { supported, listening, requestingPermission, error, toggle, openMicrophoneSettings }
+  const microphoneOrigin =
+    typeof chrome !== 'undefined' && chrome.runtime?.getURL
+      ? chrome.runtime.getURL('/')
+      : window.location.origin
+
+  return {
+    supported,
+    listening,
+    requestingPermission,
+    error,
+    microphoneOrigin,
+    toggle,
+    openMicrophoneSettings,
+  }
 }
