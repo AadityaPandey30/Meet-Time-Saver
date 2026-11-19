@@ -354,6 +354,7 @@ export function PanelApp() {
             now={now}
             currentId={meeting.currentAgendaItemId}
             tone={tone}
+            meetingId={meeting.id}
             readOnly={timerReadOnly}
             onActivate={(id) => void startTopic(meeting.id, id)}
           />

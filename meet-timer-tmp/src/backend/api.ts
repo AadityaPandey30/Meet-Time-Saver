@@ -104,6 +104,22 @@ export async function recordDecision(meetingId: string, title: string, descripti
   return response.json()
 }
 
+export async function updateDecision(meetingId: string, decisionId: string, title: string, description?: string) {
+  const response = await authedFetch(
+    `/api/meetings/${meetingId}/decisions?decisionId=${encodeURIComponent(decisionId)}`,
+    { method: 'PATCH', body: JSON.stringify({ title, description }) },
+  )
+  return response.json()
+}
+
+export async function deleteDecision(meetingId: string, decisionId: string) {
+  const response = await authedFetch(
+    `/api/meetings/${meetingId}/decisions?decisionId=${encodeURIComponent(decisionId)}`,
+    { method: 'DELETE' },
+  )
+  return response.json()
+}
+
 export async function createActionItem(
   meetingId: string,
   input: {
@@ -124,7 +140,7 @@ export async function createActionItem(
 export async function updateParkingItem(
   meetingId: string,
   itemId: string,
-  input: { status: string; agendaItemId?: string | null },
+  input: { status?: string; agendaItemId?: string | null; title?: string; description?: string | null },
 ) {
   const response = await authedFetch(
     `/api/meetings/${meetingId}/parking?itemId=${encodeURIComponent(itemId)}`,
@@ -137,6 +153,34 @@ export async function updateActionItemStatus(meetingId: string, itemId: string, 
   const response = await authedFetch(
     `/api/meetings/${meetingId}/actions?itemId=${encodeURIComponent(itemId)}`,
     { method: 'PATCH', body: JSON.stringify({ status }) },
+  )
+  return response.json()
+}
+
+export async function updateActionItem(
+  meetingId: string,
+  itemId: string,
+  input: { title?: string; description?: string; assigneeName?: string; dueDate?: string | null },
+) {
+  const response = await authedFetch(
+    `/api/meetings/${meetingId}/actions?itemId=${encodeURIComponent(itemId)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+  )
+  return response.json()
+}
+
+export async function deleteActionItem(meetingId: string, itemId: string) {
+  const response = await authedFetch(
+    `/api/meetings/${meetingId}/actions?itemId=${encodeURIComponent(itemId)}`,
+    { method: 'DELETE' },
+  )
+  return response.json()
+}
+
+export async function deleteParkingItem(meetingId: string, itemId: string) {
+  const response = await authedFetch(
+    `/api/meetings/${meetingId}/parking?itemId=${encodeURIComponent(itemId)}`,
+    { method: 'DELETE' },
   )
   return response.json()
 }

@@ -7,6 +7,11 @@ import {
   fetchMeetingBundle,
   updateParkingItem,
   updateActionItemStatus,
+  updateDecision,
+  deleteDecision,
+  updateActionItem,
+  deleteActionItem,
+  deleteParkingItem,
 } from '../backend/api'
 import type { ActionItemStatus, ParkingItemStatus } from '../types/meeting'
 import { meetingStore } from '../store/meetingStore'
@@ -71,6 +76,20 @@ export function reorderTopics(meetingId: string, orderedIds: string[]) {
   return enqueue(() => run(meetingId, () => topicAction(meetingId, { action: 'reorder', orderedIds })))
 }
 
+export function updateTopic(
+  meetingId: string,
+  agendaItemId: string,
+  input: { title: string; allocatedDuration: number; description?: string },
+) {
+  return enqueue(() =>
+    run(meetingId, () => topicAction(meetingId, { action: 'update', agendaItemId, ...input })),
+  )
+}
+
+export function deleteTopic(meetingId: string, agendaItemId: string) {
+  return enqueue(() => run(meetingId, () => topicAction(meetingId, { action: 'delete', agendaItemId })))
+}
+
 export function addParkingItem(meetingId: string, title: string, description?: string) {
   return enqueue(() => run(meetingId, () => parkItem(meetingId, title, description)))
 }
@@ -88,6 +107,14 @@ export function addDecision(meetingId: string, title: string, description?: stri
   return enqueue(() => run(meetingId, () => recordDecision(meetingId, title, description, agendaItemId)))
 }
 
+export function editDecision(meetingId: string, decisionId: string, title: string, description?: string) {
+  return enqueue(() => run(meetingId, () => updateDecision(meetingId, decisionId, title, description)))
+}
+
+export function removeDecision(meetingId: string, decisionId: string) {
+  return enqueue(() => run(meetingId, () => deleteDecision(meetingId, decisionId)))
+}
+
 export function addActionItem(
   meetingId: string,
   input: {
@@ -103,4 +130,20 @@ export function addActionItem(
 
 export function updateActionStatus(meetingId: string, itemId: string, status: ActionItemStatus) {
   return enqueue(() => run(meetingId, () => updateActionItemStatus(meetingId, itemId, status)))
+}
+
+export function editActionItem(
+  meetingId: string,
+  itemId: string,
+  input: { title?: string; description?: string; assigneeName?: string; dueDate?: string | null },
+) {
+  return enqueue(() => run(meetingId, () => updateActionItem(meetingId, itemId, input)))
+}
+
+export function removeActionItem(meetingId: string, itemId: string) {
+  return enqueue(() => run(meetingId, () => deleteActionItem(meetingId, itemId)))
+}
+
+export function removeParkingItem(meetingId: string, itemId: string) {
+  return enqueue(() => run(meetingId, () => deleteParkingItem(meetingId, itemId)))
 }

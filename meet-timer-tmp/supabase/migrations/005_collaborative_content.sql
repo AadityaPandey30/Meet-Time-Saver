@@ -65,3 +65,33 @@ begin
   return v_version;
 end;
 $$;
+
+-- Agenda position changes are content edits, so they are collaborative too.
+create or replace function public.reorder_agenda(p_meeting_id uuid, p_ordered_ids uuid[])
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id uuid;
+  v_position int := 0;
+begin
+  if not public.is_meeting_member(p_meeting_id) and not public.is_meeting_organizer(p_meeting_id) then
+    raise exception 'not a meeting member' using errcode = '42501';
+  end if;
+
+  foreach v_id in array p_ordered_ids loop
+    update public.agenda_items
+       set position = v_position, updated_at = now()
+     where id = v_id and meeting_id = p_meeting_id;
+    v_position := v_position + 1;
+  end loop;
+
+  perform public.bump_meeting_state(p_meeting_id, 'AGENDA_UPDATED',
+    jsonb_build_object('orderedIds', to_jsonb(p_ordered_ids)));
+end;
+$$;
+
+revoke all on function public.reorder_agenda(uuid, uuid[]) from public;
+grant execute on function public.reorder_agenda(uuid, uuid[]) to authenticated;

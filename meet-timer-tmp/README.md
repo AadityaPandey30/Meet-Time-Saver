@@ -16,9 +16,9 @@ camera streams are ever touched, and nothing is inferred or generated.
 | 4 | Parking lot | **Done** |
 | 5 | Decisions + action items | **Done** |
 | 6 | Realtime sync + notifications | **Done** |
-| 7 | Closure + reporting | Report view built from captured data |
+| 7 | Closure + reporting | **Done** (closure report and discipline metrics) |
 | 8 | History + analytics | **Done** (history surface and report metrics) |
-| 9 | Security, reliability, production | **In progress** (validation, RLS, CORS, and production builds are wired) |
+| 9 | Security, reliability, production | **Done** (JWT APIs, RLS, CORS, migrations, realtime, builds) |
 
 ## Architecture
 

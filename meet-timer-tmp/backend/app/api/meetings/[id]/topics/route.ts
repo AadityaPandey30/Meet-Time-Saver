@@ -12,7 +12,7 @@ const TOPIC_ACTIONS = {
 } as const
 
 const bodySchema = z.object({
-  action: z.enum(['start', 'complete', 'skip', 'reorder', 'add']),
+  action: z.enum(['start', 'complete', 'skip', 'reorder', 'add', 'update', 'delete']),
   agendaItemId: z.string().uuid().optional(),
   orderedIds: z.array(z.string().uuid()).optional(),
   title: z.string().trim().min(1).max(300).optional(),
@@ -75,6 +75,57 @@ export async function POST(request: Request, ctx: { params: { id: string } }) {
         p_ordered_ids: body.orderedIds,
       })
       if (error) throw mapError(error)
+      return json(request, { ok: true })
+    }
+
+    if (body.action === 'update') {
+      if (!body.agendaItemId) throw new HttpError(422, 'agendaItemId is required')
+      if (!body.title?.trim()) throw new HttpError(422, 'title is required')
+
+      const { data, error } = await client
+        .from('agenda_items')
+        .update({
+          title: body.title.trim(),
+          description: body.description ?? null,
+          allocated_duration: body.allocatedDuration ?? 300,
+        })
+        .eq('id', body.agendaItemId)
+        .eq('meeting_id', meetingId)
+        .select()
+        .single()
+
+      if (error) {
+        if (error.code === '42501') throw new HttpError(403, 'Only meeting participants may edit agenda items')
+        if (error.code === 'PGRST116') throw new HttpError(404, 'Agenda item not found')
+        throw new HttpError(400, error.message, error.code)
+      }
+
+      await client.rpc('bump_meeting_state', {
+        p_meeting_id: meetingId,
+        p_event_type: 'AGENDA_UPDATED',
+        p_payload: { agendaItemId: data.id, updated: true },
+      })
+      return json(request, { agendaItem: data })
+    }
+
+    if (body.action === 'delete') {
+      if (!body.agendaItemId) throw new HttpError(422, 'agendaItemId is required')
+      const { error } = await client
+        .from('agenda_items')
+        .delete()
+        .eq('id', body.agendaItemId)
+        .eq('meeting_id', meetingId)
+
+      if (error) {
+        if (error.code === '42501') throw new HttpError(403, 'Only meeting participants may delete agenda items')
+        throw new HttpError(400, error.message, error.code)
+      }
+
+      await client.rpc('bump_meeting_state', {
+        p_meeting_id: meetingId,
+        p_event_type: 'AGENDA_UPDATED',
+        p_payload: { agendaItemId: body.agendaItemId, deleted: true },
+      })
       return json(request, { ok: true })
     }
 
