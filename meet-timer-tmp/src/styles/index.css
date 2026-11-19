@@ -6,9 +6,11 @@
  * Rendered inside a shadow root, so Tailwind preflight cannot affect Google
  * Meet. Values that must not depend on ambient page styles are set here.
  */
-:host,
-.mt-root {
+:host {
   all: initial;
+}
+
+.mt-root {
   display: block;
   font-family: theme('fontFamily.sans');
   font-size: 14px;
@@ -23,6 +25,12 @@
   box-sizing: border-box;
 }
 
+.mt-root {
+  width: 100%;
+  max-width: 360px;
+  min-width: 0;
+}
+
 .mt-root button {
   font: inherit;
   color: inherit;
@@ -32,4 +40,9 @@
 .mt-root :focus-visible {
   outline: 2px solid theme('colors.brand.500');
   outline-offset: 2px;
+}
+
+.mt-root input::placeholder,
+.mt-root textarea::placeholder {
+  color: theme('colors.ink.faint');
 }

@@ -1,17 +1,19 @@
-import { useState } from 'react'
-import { joinByCode, startMeeting } from '../app/session'
+import { useEffect, useState } from 'react'
+import { joinByCode, loadActiveMeeting, startMeeting } from '../app/session'
+import { fetchHistory, type HistoryMeeting } from '../backend/api'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 
 interface StartPanelProps {
   email: string
+  notice?: string | null
   onSignOut: () => void
 }
 
 type Mode = 'create' | 'join'
 
 /** Shown when signed in but not yet in a meeting: the only two ways in. */
-export function StartPanel({ email, onSignOut }: StartPanelProps) {
+export function StartPanel({ email, notice, onSignOut }: StartPanelProps) {
   const [mode, setMode] = useState<Mode>('create')
   const [title, setTitle] = useState('')
   const [minutes, setMinutes] = useState('30')
@@ -19,6 +21,25 @@ export function StartPanel({ email, onSignOut }: StartPanelProps) {
   const [joinCode, setJoinCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [recentMeetings, setRecentMeetings] = useState<HistoryMeeting[]>([])
+  const [historyBusy, setHistoryBusy] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    void fetchHistory()
+      .then(({ meetings }) => {
+        if (active) setRecentMeetings(meetings)
+      })
+      .catch(() => {
+        if (active) setRecentMeetings([])
+      })
+      .finally(() => {
+        if (active) setHistoryBusy(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const plannedSeconds = Math.round(Number(minutes) * 60)
   const durationValid = Number.isFinite(plannedSeconds) && plannedSeconds >= 60
@@ -61,6 +82,11 @@ export function StartPanel({ email, onSignOut }: StartPanelProps) {
           </Button>
         </div>
 
+        <div className="mb-3">
+          <p className="text-sm font-semibold text-ink">What would you like to do?</p>
+          <p className="mt-0.5 text-xs text-ink-muted">Start a fresh timer or reopen a previous meeting.</p>
+        </div>
+
         <nav className="mb-2 flex gap-1" aria-label="Start mode">
           {(['create', 'join'] as Mode[]).map((entry) => (
             <button
@@ -81,7 +107,12 @@ export function StartPanel({ email, onSignOut }: StartPanelProps) {
           ))}
         </nav>
 
-        <Card>
+        <Card title={mode === 'create' ? 'Start a new meeting' : 'Join a meeting'} subtitle={mode === 'create' ? 'Set the plan first. Start the timer when the discussion begins.' : 'Enter the organizer-provided code.'}>
+          {notice && (
+            <p className="mb-3 rounded-xl border border-ok-400/40 bg-ok-50 px-2.5 py-2 text-xs text-ok-700">
+              {notice}
+            </p>
+          )}
           <form
             className="space-y-2"
             onSubmit={(event) => {
@@ -102,7 +133,7 @@ export function StartPanel({ email, onSignOut }: StartPanelProps) {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-0.5 block text-[11px] text-ink-faint">Duration (minutes)</span>
+                  <span className="mb-0.5 block text-[11px] text-ink-faint">Planned duration (minutes)</span>
                   <input
                     type="number"
                     min={1}
@@ -113,7 +144,7 @@ export function StartPanel({ email, onSignOut }: StartPanelProps) {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-0.5 block text-[11px] text-ink-faint">Agenda, one topic per line</span>
+                  <span className="mb-0.5 block text-[11px] text-ink-faint">Agenda topics <span className="text-ink-faint">(optional, one per line)</span></span>
                   <textarea
                     rows={4}
                     value={agenda}
@@ -146,9 +177,42 @@ export function StartPanel({ email, onSignOut }: StartPanelProps) {
             )}
 
             <Button type="submit" variant="primary" className="w-full" disabled={!canSubmit}>
-              {busy ? 'Working' : mode === 'create' ? 'Create and start' : 'Join'}
+              {busy ? 'Working' : mode === 'create' ? 'Create meeting' : 'Join meeting'}
             </Button>
           </form>
+        </Card>
+
+        <Card title="Recent meetings" subtitle="Completed meetings stay here instead of reopening automatically.">
+          {historyBusy ? (
+            <p className="text-xs text-ink-muted">Loading your meetings…</p>
+          ) : recentMeetings.length === 0 ? (
+            <p className="text-xs text-ink-faint">Your recent meetings will appear here.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {recentMeetings.slice(0, 8).map((meeting) => (
+                <li key={meeting.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-2.5 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-ink">{meeting.title}</p>
+                    <p className="text-[10px] text-ink-faint">
+                      {new Date(meeting.created_at).toLocaleDateString()} · {meeting.status}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setError(null)
+                      void loadActiveMeeting(meeting.id).catch((cause) => {
+                        setError(cause instanceof Error ? cause.message : 'Could not open the meeting')
+                      })
+                    }}
+                  >
+                    {meeting.status === 'completed' ? 'View report' : 'Open'}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </div>

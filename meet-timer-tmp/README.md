@@ -16,9 +16,9 @@ camera streams are ever touched, and nothing is inferred or generated.
 | 4 | Parking lot | **Done** |
 | 5 | Decisions + action items | **Done** |
 | 6 | Realtime sync + notifications | **Done** |
-| 7 | Closure + reporting | Report view built from captured data |
+| 7 | Closure + reporting | **Done** (closure report and discipline metrics) |
 | 8 | History + analytics | **Done** (history surface and report metrics) |
-| 9 | Security, reliability, production | **In progress** (validation, RLS, CORS, and production builds are wired) |
+| 9 | Security, reliability, production | **Done** (JWT APIs, RLS, CORS, migrations, realtime, builds) |
 
 ## Architecture
 
@@ -34,6 +34,11 @@ Both read the same `src/store/meetingStore.ts` and both render the same primitiv
 `src/ui/`, so they cannot disagree about the current state. The side panel subscribes to
 durable `meeting_events` through Supabase Realtime and rehydrates the shared store after
 each event; reconnects use the same path.
+
+The Overview tab includes a quick-capture composer for tasks, decisions, parked topics,
+and unplanned agenda items. Chrome's speech recognition is used when available, with
+typing as the fallback. The `Show floating timer` action explicitly reveals the overlay
+on the active Google Meet tab.
 
 ### Timer discipline
 
@@ -92,15 +97,22 @@ npm run watch        # rebuild on change
 `dist/`. Open any Google Meet call; the overlay appears top-right and the toolbar button
 opens the side panel.
 
-Permissions are deliberately minimal: `storage`, `sidePanel`, and `notifications`, with a
-host permission limited to `https://meet.google.com/*`. No `scripting` or `tabs` read
-access is required. Set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and
+The side panel is capped at 360px and uses a right-side icon rail so the workspace stays
+usable in a narrow Chrome panel. Content capture is collaborative: participants can add
+and update agenda entries, parked items, decisions, and action items. Only the organizer
+can start, pause, resume, or end meeting/topic timers.
+
+Permissions are deliberately minimal: `storage`, `sidePanel`, `notifications`, and `tabs`
+for locating the active Meet tab, plus `scripting` only as a fallback when a Meet tab was
+opened before the extension content script loaded. The host permission is limited to
+`https://meet.google.com/*`. Set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and
 `VITE_SUPABASE_ANON_KEY` for the extension, and the backend Supabase/CORS variables in
 `backend/.env.local`.
 
 ## Notes for the next phase
 
-- Apply migrations in order, including `004_realtime_events.sql`, to publish durable
+- Apply migrations in order, including `004_realtime_events.sql` and
+  `005_collaborative_content.sql`, to publish durable
   meeting events to Supabase Realtime.
 - All organizer mutations go through the backend routes and database functions/RLS; the
   client refreshes from the server instead of inventing timestamps or status.

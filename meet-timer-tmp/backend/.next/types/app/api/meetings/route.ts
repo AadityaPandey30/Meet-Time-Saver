@@ -1,4 +1,4 @@
-// File: c:\Desktop\Meet-Time-Saver\meet-timer-tmp\backend\app\api\meetings\route.ts
+// File: C:\Desktop\Meet-Time-Saver\meet-timer-tmp\backend\app\api\meetings\route.ts
 import * as entry from '../../../../../app/api/meetings/route.js'
 import type { NextRequest } from 'next/server.js'
 

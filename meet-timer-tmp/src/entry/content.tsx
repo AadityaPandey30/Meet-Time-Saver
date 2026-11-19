@@ -12,11 +12,12 @@ let hidden = false
 
 function ensureMounted() {
   if (mounted && document.contains(mounted.host)) return
+  const existing = document.getElementById('meettime-root')
+  if (existing) return
   mounted = mountInShadowRoot(document.body, () => <OverlayApp />)
 }
 
 function start() {
-  if (!location.pathname.match(/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}/)) return
   ensureMounted()
 
   const observer = new MutationObserver(() => {
@@ -31,6 +32,10 @@ chrome.runtime.onMessage.addListener((message: { type?: string }) => {
     hidden = !hidden
     if (!hidden) ensureMounted()
     else mounted?.unmount()
+  }
+  if (message?.type === 'SHOW_OVERLAY') {
+    hidden = false
+    ensureMounted()
   }
 })
 

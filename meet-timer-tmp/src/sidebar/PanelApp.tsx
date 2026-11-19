@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { controlMeeting, startTopic, updateActionStatus } from '../app/commands'
-import { retry, restoreSession } from '../app/session'
+import { leaveMeeting, retry, restoreSession } from '../app/session'
 import { currentUser, signOut, type AuthResult } from '../backend/auth'
 import { useClockTick } from '../hooks/useClockTick'
 import { useMeetingRealtime } from '../hooks/useMeetingRealtime'
@@ -13,10 +13,12 @@ import { ActionsSection, DecisionsSection, } from '../sections/OutcomesSection'
 import { ParkingSection } from '../sections/ParkingSection'
 import { ReportView } from '../sections/ReportView'
 import { HistorySection } from '../sections/HistorySection'
+import { QuickCapture } from '../sections/QuickCapture'
 import { Badge } from '../ui/Badge'
 import { AuthPanel } from './AuthPanel'
 import { StartPanel } from './StartPanel'
-import { Button } from '../ui/Button'
+import { Icon } from '../ui/Icon'
+import { Button, IconButton } from '../ui/Button'
 import { Card, EmptyState } from '../ui/Card'
 import { ProgressRing } from '../ui/Progress'
 import { TimerDisplay } from '../ui/TimerDisplay'
@@ -39,6 +41,10 @@ export function PanelApp() {
   const { meeting, now, role, status, error } = useMeetingState()
   useMeetingRealtime(meeting?.id ?? null)
   const [tab, setTab] = useState<Tab>('meeting')
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [confirmSwitch, setConfirmSwitch] = useState(false)
+  const [meetingNotice, setMeetingNotice] = useState<string | null>(null)
+  const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null)
 
   // `undefined` = still checking for a stored Supabase session.
   const [user, setUser] = useState<AuthResult | null | undefined>(undefined)
@@ -56,7 +62,7 @@ export function PanelApp() {
     }
   }, [])
 
-  const readOnly = role === 'participant'
+  const timerReadOnly = role !== 'organizer'
   const warnings = useMemo(() => (meeting ? computeWarnings(meeting, now) : []), [meeting, now])
   const report = useMemo(() => (meeting ? buildReport(meeting, now) : null), [meeting, now])
   if (user === undefined) {
@@ -83,10 +89,11 @@ export function PanelApp() {
     return (
       <StartPanel
         email={user.email}
+        notice={meetingNotice}
         onSignOut={async () => {
+          await leaveMeeting()
           await signOut()
           setUser(null)
-          meetingStore.clear()
         }}
       />
     )
@@ -107,49 +114,109 @@ export function PanelApp() {
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[13px] font-semibold">{meeting.title}</span>
-              <Badge tone={readOnly ? 'neutral' : 'brand'}>{readOnly ? 'View only' : 'Organizer'}</Badge>
+              <Badge tone={timerReadOnly ? 'neutral' : 'brand'}>{timerReadOnly ? 'Participant' : 'Organizer'}</Badge>
             </div>
             <p className="mt-0.5 truncate text-[11px] text-ink-faint">
               {meeting.joinCode} · v{meeting.stateVersion}
             </p>
           </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={async () => {
-              await signOut()
-              meetingStore.clear()
-              setUser(null)
-            }}
-          >
-            Sign out
-          </Button>
+          <div className="flex items-center gap-1">
+            <IconButton
+              label="Show floating timer"
+              onClick={async () => {
+                setWorkspaceNotice(null)
+                try {
+                  if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+                    setWorkspaceNotice('The floating timer is available after loading MeetTime as an extension.')
+                    return
+                  }
+                  const response = await chrome.runtime.sendMessage({ type: 'SHOW_OVERLAY' }) as
+                    | { ok?: boolean; error?: string }
+                    | undefined
+                  if (!response?.ok) {
+                    setWorkspaceNotice(response?.error ?? 'The floating timer could not be opened.')
+                  }
+                } catch {
+                  setWorkspaceNotice('Reload the Google Meet tab, then try Show floating timer again.')
+                }
+              }}
+            >
+              <Icon name="float" />
+            </IconButton>
+            <IconButton
+              label="Switch meeting"
+              onClick={async () => {
+                if (meeting.clock.status === 'active' || meeting.clock.status === 'paused') {
+                  setConfirmSwitch(true)
+                  return
+                }
+                await leaveMeeting()
+                setMeetingNotice('Meeting closed. Start a new meeting or reopen one from your recent meetings.')
+              }}
+            >
+              <Icon name="switch" />
+            </IconButton>
+            <IconButton
+              label="Sign out"
+              onClick={async () => {
+                await leaveMeeting()
+                await signOut()
+                setUser(null)
+              }}
+            >
+              <Icon name="signout" />
+            </IconButton>
+          </div>
         </div>
 
-        <nav className="mt-2 flex gap-1 overflow-x-auto no-scrollbar" aria-label="Sections">
-          {TABS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => setTab(entry.id)}
-              aria-current={tab === entry.id}
-              className={[
-                'relative shrink-0 rounded-t-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
-                tab === entry.id
-                  ? 'border-b-2 border-brand-500 text-ink'
-                  : 'border-b-2 border-transparent text-ink-muted hover:text-ink',
-              ].join(' ')}
-            >
-              {entry.label}
-              {entry.id === 'parking' && pendingParking > 0 && (
-                <span className="ml-1 rounded-full bg-warn-50 px-1 text-[10px] text-warn-700">{pendingParking}</span>
-              )}
-            </button>
-          ))}
-        </nav>
+        <div className="group fixed right-2 top-24 z-20 flex flex-col items-end gap-1" aria-label="Section navigation">
+          <button
+            type="button"
+            aria-label="Open section navigation"
+            aria-haspopup="menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line/70 bg-surface/55 text-ink-muted shadow-sm backdrop-blur transition-all duration-150 hover:bg-surface/90 hover:text-ink group-focus-within:bg-surface/90 group-focus-within:text-ink"
+          >
+            <Icon name={tab === 'meeting' ? 'overview' : tab} />
+          </button>
+          <nav
+            className="pointer-events-none flex max-h-0 -translate-y-1 flex-col items-center gap-1 overflow-hidden rounded-2xl border border-line bg-surface/95 p-0 opacity-0 shadow-panel backdrop-blur transition-all duration-150 group-hover:pointer-events-auto group-hover:max-h-[20rem] group-hover:translate-y-0 group-hover:p-1 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:max-h-[20rem] group-focus-within:translate-y-0 group-focus-within:p-1 group-focus-within:opacity-100"
+            aria-label="Sections"
+          >
+            {TABS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setTab(entry.id)}
+                aria-current={tab === entry.id}
+                className={[
+                  'group/nav relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-medium transition-colors',
+                  tab === entry.id
+                    ? 'bg-brand-50 text-brand-700'
+                    : 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
+                ].join(' ')}
+                title={entry.label}
+              >
+                <Icon name={entry.id === 'meeting' ? 'overview' : entry.id} />
+                <span className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-[10px] font-medium text-white shadow-panel group-hover/nav:block">
+                  {entry.label}
+                </span>
+                {entry.id === 'parking' && pendingParking > 0 && (
+                  <span className="absolute right-0 top-0 rounded-full bg-warn-50 px-1 text-[9px] leading-3 text-warn-700">
+                    {pendingParking}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+        </div>
       </header>
 
       <main className="space-y-3 p-3">
+        {workspaceNotice && (
+          <div className="rounded-xl border border-warn-200 bg-warn-50 px-2.5 py-2 text-[11px] text-warn-700">
+            {workspaceNotice}
+          </div>
+        )}
         {error && status === 'error' && (
           <div className="rounded-xl border border-urgent-500/40 bg-urgent-50 px-2 py-1.5 text-[11px] text-urgent-700">
             <span>{error}</span>
@@ -167,6 +234,19 @@ export function PanelApp() {
 
         {tab === 'meeting' && (
           <>
+            <div className="rounded-2xl bg-gradient-to-r from-brand-600 to-brand-500 px-3.5 py-3 text-white shadow-panel">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">MeetTime workspace</p>
+              <div className="mt-1 flex items-end justify-between gap-3">
+                <div>
+                  <h1 className="text-base font-semibold">Keep the conversation moving.</h1>
+                  <p className="mt-0.5 text-xs text-white/75">Capture outcomes without leaving the meeting.</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-white/15 px-2 py-1 text-[10px] font-medium text-white">
+                  Floating timer on
+                </span>
+              </div>
+            </div>
+            <QuickCapture meeting={meeting} readOnly={false} canControlTopic={!timerReadOnly} />
             <Card title="Meeting clock">
               <div className="flex items-start gap-3">
                 <ProgressRing value={progress} tone={tone} size={56} stroke={5}>
@@ -192,13 +272,13 @@ export function PanelApp() {
                   planned {formatClock(meeting.clock.plannedDurationMs)}
                 </span>
               </div>
-              {!readOnly && (
+              {!timerReadOnly && meeting.clock.status !== 'completed' && (
                 <div className="mt-2 flex gap-1.5">
                   {meeting.clock.status === 'active' ? (
                     <Button size="sm" variant="secondary" onClick={() => void controlMeeting(meeting.id, 'pause')}>
                       Pause
                     </Button>
-                  ) : (
+                  ) : meeting.clock.status === 'upcoming' || meeting.clock.status === 'paused' ? (
                     <Button
                       size="sm"
                       variant="primary"
@@ -206,12 +286,17 @@ export function PanelApp() {
                         void controlMeeting(meeting.id, meeting.clock.status === 'paused' ? 'resume' : 'start')
                       }
                     >
-                      {meeting.clock.status === 'paused' ? 'Resume' : 'Start'}
+                      {meeting.clock.status === 'paused' ? 'Resume timer' : 'Start timer'}
                     </Button>
-                  )}
-                  <Button size="sm" variant="ghost" onClick={() => void controlMeeting(meeting.id, 'end')}>
+                  ) : null}
+                  <Button size="sm" variant="danger" onClick={() => setConfirmEnd(true)}>
                     End
                   </Button>
+                </div>
+              )}
+              {meeting.clock.status === 'completed' && (
+                <div className="mt-2 rounded-xl border border-line bg-surface-sunken px-2.5 py-2 text-xs text-ink-muted">
+                  This meeting is complete. Its report is available in the Report tab, and it will not reopen automatically.
                 </div>
               )}
             </Card>
@@ -269,21 +354,22 @@ export function PanelApp() {
             now={now}
             currentId={meeting.currentAgendaItemId}
             tone={tone}
-            readOnly={readOnly}
+            meetingId={meeting.id}
+            readOnly={timerReadOnly}
             onActivate={(id) => void startTopic(meeting.id, id)}
           />
         )}
 
-        {tab === 'parking' && <ParkingSection items={meeting.parkingLot} now={now} meetingId={meeting.id} readOnly={readOnly} />}
+        {tab === 'parking' && <ParkingSection items={meeting.parkingLot} now={now} meetingId={meeting.id} readOnly={false} />}
 
         {tab === 'outcomes' && (
           <>
-            <DecisionsSection decisions={meeting.decisions} meetingId={meeting.id} readOnly={readOnly} />
+            <DecisionsSection decisions={meeting.decisions} meetingId={meeting.id} readOnly={false} />
             <ActionsSection
               decisions={meeting.decisions}
               actionItems={meeting.actionItems}
               meetingId={meeting.id}
-              readOnly={readOnly}
+              readOnly={false}
               onCycleActionStatus={(id, next) => void updateActionStatus(meeting.id, id, next)}
             />
           </>
@@ -294,8 +380,65 @@ export function PanelApp() {
       </main>
 
       <footer className="border-t border-line bg-surface px-3 py-2 text-[10px] text-ink-faint">
-        Phase 3 · server-owned clock · sequenced state
+        Server-owned clock · sequenced state
       </footer>
+
+      {confirmEnd && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4">
+          <div className="w-full max-w-xs rounded-2xl border border-line bg-surface p-4 shadow-xl">
+            <h2 className="text-sm font-semibold text-ink">End this meeting?</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              This stops the timer and marks the meeting complete. You can still view its report later, but it cannot be resumed.
+            </p>
+            <div className="mt-4 flex justify-end gap-1.5">
+              <Button size="sm" variant="ghost" onClick={() => setConfirmEnd(false)}>
+                Keep meeting
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={async () => {
+                  setConfirmEnd(false)
+                  await controlMeeting(meeting.id, 'end')
+                  if (meetingStore.getSnapshot().meeting?.clock.status === 'completed') {
+                    await leaveMeeting()
+                    setMeetingNotice('Meeting ended. Start a new meeting or reopen this one from your recent meetings.')
+                  }
+                }}
+              >
+                End meeting
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmSwitch && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4">
+          <div className="w-full max-w-xs rounded-2xl border border-line bg-surface p-4 shadow-xl">
+            <h2 className="text-sm font-semibold text-ink">Switch meetings?</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              This only leaves the workspace. The current timer will keep its server state, and you can reopen it from Recent meetings.
+            </p>
+            <div className="mt-4 flex justify-end gap-1.5">
+              <Button size="sm" variant="ghost" onClick={() => setConfirmSwitch(false)}>
+                Stay here
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={async () => {
+                  setConfirmSwitch(false)
+                  await leaveMeeting()
+                  setMeetingNotice('Meeting closed. Start a new meeting or reopen one from your recent meetings.')
+                }}
+              >
+                Switch meetings
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

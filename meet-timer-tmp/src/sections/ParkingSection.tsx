@@ -3,7 +3,7 @@ import { formatClock } from '../lib/time'
 import { Badge } from '../ui/Badge'
 import { Card, EmptyState } from '../ui/Card'
 import { useState } from 'react'
-import { addParkingItem, updateParking } from '../app/commands'
+import { addParkingItem, removeParkingItem, updateParking } from '../app/commands'
 
 const statusTone: Record<ParkingItemStatus, 'neutral' | 'brand' | 'ok' | 'gentle'> = {
   pending: 'gentle',
@@ -106,9 +106,14 @@ export function ParkingSection({
               {item.description && (
                 <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">{item.description}</p>
               )}
-              <p className="mt-1 text-[10px] uppercase tracking-wide text-ink-faint">
-                added {formatClock(now - Date.parse(item.createdAt))} ago
-              </p>
+              <div className="mt-1 flex items-center justify-between">
+                <p className="text-[10px] uppercase tracking-wide text-ink-faint">
+                  added {formatClock(now - Date.parse(item.createdAt))} ago
+                </p>
+                {!readOnly && (
+                  <button type="button" onClick={() => void removeParkingItem(meetingId, item.id)} className="text-[10px] font-medium text-danger-700">Delete</button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
